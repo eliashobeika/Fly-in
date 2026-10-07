@@ -1,20 +1,25 @@
 from enum import Enum
 from edge import Edge
 
-class Zone(Enum):
-    NORMAL = 0
-    BLOCKED = 1
-    RESTRICTED = 2
-    PRIORITY = 3
+class ZoneType(Enum):
+    NORMAL = "Normal"
+    BLOCKED = "Blocked"
+    RESTRICTED = "Restricted"
+    PRIORITY = "Priority"
 
 
 class Vertex():
-    def __init__(self, name, zone: Zone = Zone.NORMAL, color: str | None = None, max_drones: int = 1):
+    def __init__(self, name: str, x: int, y: int,
+                 type: ZoneType = ZoneType.NORMAL, 
+                 color: str | None = None, max_drones: int = 1):
         self._name = name
-        self.zone = zone
+        self.x = x
+        self.y = y
+        self.type = type
         self.color = color
         self.max_drones = max_drones
         self.edges: list[Edge] = []
+        self.cur_drones: int = 0
 
     @property
     def name(self) -> str:
