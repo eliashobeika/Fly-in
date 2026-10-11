@@ -1,7 +1,11 @@
 from enum import Enum
 from edge import Edge
 
-class ZoneType(Enum):
+class VertexError(Exception):
+    def __init__(self, message: str = "Unknown Vertex error") -> None:
+        super().__init__(message)
+
+class VertexType(Enum):
     NORMAL = "Normal"
     BLOCKED = "Blocked"
     RESTRICTED = "Restricted"
@@ -10,12 +14,14 @@ class ZoneType(Enum):
 
 class Vertex():
     def __init__(self, name: str, x: int, y: int,
-                 type: ZoneType = ZoneType.NORMAL, 
+                 v_type: VertexType = VertexType.NORMAL, 
                  color: str | None = None, max_drones: int = 1):
+        if max_drones <= 0:
+            raise VertexError("Max drones value cannot be negative") 
         self._name = name
         self.x = x
         self.y = y
-        self.type = type
+        self.v_type = v_type
         self.color = color
         self.max_drones = max_drones
         self.edges: list[Edge] = []

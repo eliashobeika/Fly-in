@@ -21,7 +21,7 @@ COLORS = {
     "gray": (128, 128, 128),
 }
 
-def draw_zone(surface: pygame.Surface, zone: Vertex, zone_size: int, offset_x: int, offset_y: int, cam_x: int, cam_y: int):
+def draw_zone(surface: pygame.Surface, zone: Vertex, zone_size: int, offset_x: int, offset_y: int, cam_x: int, cam_y: int, v_type: str = ""):
     from .render import Renderer
     
     color = zone.color
@@ -68,7 +68,7 @@ def draw_zone(surface: pygame.Surface, zone: Vertex, zone_size: int, offset_x: i
         surface.blit(link_text, link_rect)
 
     name, _ = Renderer.render_text(zone.name, zone_size // 3, zone_size)
-    zone_type, _ = Renderer.render_text(zone.type.value, zone_size // 3, zone_size)
+    zone_type, _ = Renderer.render_text(f"{v_type} {zone.v_type.value}", zone_size // 3, zone_size)
     drone_count, bounds = Renderer.render_text(f"{zone.cur_drones}/{zone.max_drones}", zone_size // 2)
 
     name_rect = name.get_rect(center=(x + zone_size/2 , center_y - zone_size * 0.8))

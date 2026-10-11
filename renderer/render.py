@@ -47,8 +47,12 @@ class Renderer():
             zone_size = max_size
 
         for v in self.graph.vertices.values():
-            draw_zone(surface, v, zone_size, x_offset, y_offset_top, cam_x, cam_y)
-
+            type: str = ""
+            if v == self.graph.start:
+                type = "Start"
+            elif v == self.graph.end:
+                type = "End"
+            draw_zone(surface, v, zone_size, x_offset, y_offset_top, cam_x, cam_y, type)
 
     def run(self) -> None:
         pygame.init()
