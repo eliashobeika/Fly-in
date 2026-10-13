@@ -2,6 +2,8 @@ import pygame
 from graph import Graph
 from .zone import draw_zone
 from functools import lru_cache
+from pygame_widgets.button import Button
+import pygame_widgets
 
 class RendererError(Exception):
     '''Simple exception raised uniquely by renderer'''
@@ -11,8 +13,11 @@ class RendererError(Exception):
 class Renderer():
     def __init__(self, graph: Graph):
         self.graph = graph
+        self.turn_num: int = 0
+        self.round_num: int = 0
 
-    @lru_cache(maxsize=None)
+    @staticmethod
+    @lru_cache(maxsize=4096)
     def _get_font(size: int) -> pygame.font.Font:
         return pygame.font.Font(None, size)
 
@@ -22,7 +27,7 @@ class Renderer():
         surf = Renderer._get_font(size).render(text, True, (255, 255, 255), wraplength=wrap)
         return surf, surf.get_bounding_rect()
 
-    def draw_grid(self, surface: pygame.Surface, full_width: int, full_height: int, width: int, height: int, cam_x: int, cam_y: int):
+    def draw_grid(self, surface: pygame.Surface, full_width: int, full_height: int, width: int, height: int, cam_x: int, cam_y: int) -> int:
         
         if len(self.graph.vertices) == 0:
             raise RendererError("Empty graph cannot be displayed")
@@ -54,6 +59,50 @@ class Renderer():
                 type = "End"
             draw_zone(surface, v, zone_size, x_offset, y_offset_top, cam_x, cam_y, type)
 
+        return zone_size
+
+    def draw_ui(self, surface: pygame.Surface, btns: list[Button], size: int, width: int, height: int):
+        btn_w = size * 2
+        btn_h = size // 2
+        font = Renderer._get_font(size // 2)
+
+        btns[0].setWidth(btn_w)
+        btns[0].setHeight(btn_h)
+        btns[0].setX(width // 2 - btn_w)
+        btns[0].setY(0)        
+        btns[0].font = font
+
+        btns[1].setWidth(btn_w)
+        btns[1].setHeight(btn_h)
+        btns[1].setX(width // 2)
+        btns[1].setY(0)
+        btns[1].font = font
+
+        btns[2].setWidth(btn_w)
+        btns[2].setHeight(btn_h)
+        btns[2].setX(width - 2 * btn_w)
+        btns[2].setY(0)
+        btns[2].font = font
+
+        btns[3].setWidth(btn_w)
+        btns[3].setHeight(btn_h)
+        btns[3].setX(width - btn_w)
+        btns[3].setY(0)
+        btns[3].font = font
+
+        turn_txt = font.render(f"Turn number: {self.turn_num}", True, (255, 255, 255), wraplength=0)
+        round_txt= font.render(f"Round number: {self.round_num}", True, (255, 255, 255), wraplength=0)
+
+        turn_rect = turn_txt.get_rect(topleft=(0, 0))
+        round_rect = round_txt.get_rect(topleft=(0, size // 2))
+
+        surface.blit(turn_txt, turn_rect)
+        surface.blit(round_txt, round_rect)
+
+    @staticmethod
+    def test():
+        print("hi")
+
     def run(self) -> None:
         pygame.init()
         window = pygame.Window("Fly-in", resizable=True)
@@ -69,6 +118,13 @@ class Renderer():
         width, height = screen.get_size()
         og_width, og_height = width, height
 
+        #Init buttons
+        btns: list[Button] = []
+        btns.append(Button(screen, 1, 1, 1, 1, text="Sim turn", onClick=Renderer.test))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Sim round"))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Undo"))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Redo"))
+        
         ##setting up drone img
         #drone = pygame.image.load("renderer/drone.png").convert_alpha()
         #drone = pygame.transform.scale(drone, (64, 64))
@@ -83,7 +139,8 @@ class Renderer():
             dt = clock.tick(60) / 1000  # seconds since last frame, capped at 60 FPS
 
             # Events
-            for event in pygame.event.get():
+            events = pygame.event.get()
+            for event in events:
                 if event.type == pygame.QUIT:
                     running = False
                 elif event.type == pygame.WINDOWSIZECHANGED:
@@ -112,7 +169,9 @@ class Renderer():
             #pygame.draw.circle(screen, COLORS["lime"], (200, 300), 64, 3)
             #screen.blit(drone, drone_rect)
             #screen.blit(text, (200, 300))
-            self.draw_grid(screen, og_width, og_height, width, height, cam_x, cam_y)
+            zone_size = self.draw_grid(screen, og_width, og_height, width, height, cam_x, cam_y)
+            self.draw_ui(screen, btns, zone_size, width, height)
+            pygame_widgets.update(events)
             window.flip()
 
         pygame.quit()

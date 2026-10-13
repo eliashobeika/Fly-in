@@ -32,4 +32,4 @@ class Vertex():
         return self._name
     
     def add_edge(self, vertex: "Vertex", max_link_capacity = 1):
-        self.edges.append(Edge(self, vertex, max_link_capacity))
+        self.edges.append(Edge(vertex, max_link_capacity))

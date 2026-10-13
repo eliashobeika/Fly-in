@@ -1,7 +1,5 @@
 from vertex import Vertex, VertexType
 
-#TODO: deal with zones having same coords
-
 class GraphError(Exception):
     def __init__(self, message: str = "Unknown graph error") -> None:
         super().__init__(message)
@@ -11,6 +9,7 @@ class Graph():
         self.vertices: dict[str, Vertex] = {}
         self.start: Vertex | None = None
         self.end: Vertex | None = None
+        self.move_list: list[list[tuple[str, str]]]
     
     def add_vertex(self, vertex: Vertex, special: str | None = None):
         if vertex.name in self.vertices:
@@ -34,7 +33,7 @@ class Graph():
             raise GraphError("You tried to connect a vertex that isn't in the graph")
         self.vertices[name1].add_edge(self.vertices[name2], max_link_capacity)
         self.vertices[name2].add_edge(self.vertices[name1], max_link_capacity)
-
+        
     def output(self):
         for vertex in self.vertices.values():
             if len(vertex.edges) != 0:
@@ -42,5 +41,3 @@ class Graph():
                 for edge in vertex.edges[1:]:
                     print(", " + edge.dst.name, end="")
                 print()
-    
-    

@@ -4,10 +4,9 @@ class EdgeError(Exception):
 
 
 class Edge():
-    def __init__(self, src, dst, max_link_capacity: int = 1):
+    def __init__(self, dst, max_link_capacity: int = 1):
         if max_link_capacity <= 0:
             raise EdgeError("Max link capacity value cannot be negative")
-        self.src = src
         self.dst = dst
         self.cur_link_capacity_used: int  = 0
         self.max_link_capacity = max_link_capacity
