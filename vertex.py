@@ -18,7 +18,7 @@ class Vertex():
                  color: str | None = None, max_drones: int = 1):
         if max_drones <= 0:
             raise VertexError("Max drones value cannot be negative") 
-        self._name = name
+        self.name = name
         self.x = x
         self.y = y
         self.v_type = v_type
@@ -26,10 +26,6 @@ class Vertex():
         self.max_drones = max_drones
         self.edges: list[Edge] = []
         self.cur_drones: int = 0
-
-    @property
-    def name(self) -> str:
-        return self._name
     
     def add_edge(self, vertex: "Vertex", max_link_capacity = 1):
-        self.edges.append(Edge(vertex, max_link_capacity))
+        self.edges.append(Edge(self, vertex, max_link_capacity))

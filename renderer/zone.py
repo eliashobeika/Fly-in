@@ -63,7 +63,7 @@ def draw_zone(surface: pygame.Surface, zone: Vertex, zone_size: int, offset_x: i
         mid_x = (start_pos[0] + end_pos[0]) / 2
         mid_y = (start_pos[1] + end_pos[1]) / 2
         mid = (mid_x, mid_y)
-        link_text, _ = Renderer.render_text(f"{edge.cur_link_capacity_used}/{edge.max_link_capacity}", zone_size // 2)
+        link_text, _ = Renderer.render_text(f"{edge.cur_link_capacity}/{edge.max_link_capacity}", zone_size // 2)
         link_rect = link_text.get_rect(center=mid)
         surface.blit(link_text, link_rect)
 
