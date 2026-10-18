@@ -12,6 +12,7 @@ class Graph():
         self.start: Vertex | None = None
         self.end: Vertex | None = None
         self.move_list: list[list[tuple[str, str]]] = []
+        self.nb_of_drones: int
 
     def add_vertex(self, vertex: Vertex, special: str | None = None):
         if vertex.name in self.vertices:
@@ -58,7 +59,8 @@ class Graph():
         dst = self.vertices[name2]
 
         forward = Edge(src, dst, max_link_capacity)
-        backward = Edge(dst, src, 0)
+        backward = Edge(dst, src, max_link_capacity, True)
+        backward.cur_link_capacity = max_link_capacity
         forward.reverse = backward
         backward.reverse = forward
         src.edges.append(forward)
@@ -80,33 +82,45 @@ class Graph():
     def build_time_expanded(self, T: int = 2) -> "Graph":
         graph = Graph()
         for vertex in self.vertices.values():
-            for i in range(0, T):
+            if vertex.v_type == VertexType.BLOCKED:
+                continue
+            for i in range(0, T + 1):
                 graph._add_vertex_residual(vertex, i)
         #general
         for vertex in self.vertices.values():
-            for i in range(0, T - 1):
+            if vertex.v_type == VertexType.BLOCKED:
+                continue
+            for i in range(0, T):
                 out = graph.vertices[vertex.name + "_" + str(i) + "_out"] #hub_0_out
                 self_in = graph.vertices[vertex.name + "_" + str(i + 1) + "_in"] #hub_1_in
-                graph._add_edge_residual(out.name, self_in.name)
-                graph._add_edge_residual(self_in.name, out.name)
+                graph._add_edge_residual(out.name, self_in.name, self.nb_of_drones)
                 for e in vertex.edges:
-                    in_ = graph.vertices[e.dst.name + "_" + str(i + 1) + "_in"] #rand_1_in
-                    graph._add_edge_residual(out.name,in_.name)
-                    graph._add_edge_residual(in_.name, out.name)
+                    if e.dst.v_type == VertexType.BLOCKED:
+                        continue
+                    x = 1
+                    if e.dst.v_type == VertexType.RESTRICTED:
+                        x = 2
+                    if i + x > T: #cuz i + 2 can exceed T
+                        continue
+                    in_ = graph.vertices[e.dst.name + "_" + str(i + x) + "_in"] #rand_1_in
+                    graph._add_edge_residual(out.name,in_.name, e.max_link_capacity)
         #source
         start: Vertex = graph.vertices[self.start.name + "_0_in"]
-        source = Vertex("source", 0, 0)
+        source: Vertex = Vertex("source", 0, 0)
         graph.vertices["source"] = source
-        graph._add_edge_residual("source", start.name)
+        source.cur_drones = self.nb_of_drones
+        graph._add_edge_residual("source", start.name, self.nb_of_drones)
         #sink
         ends: list[Vertex] = []
         sink = Vertex("sink", 0, 0)
         graph.vertices["sink"] = sink
-        for i in range(0, T):
+        for i in range(0, T + 1):
             ends.append(graph.vertices[self.end.name + "_" + str(i) + "_out"])
         for end in ends:
-            graph._add_edge_residual(end.name, "sink")
-                    
+            graph._add_edge_residual(end.name, "sink", self.nb_of_drones)
+        
+        graph.start = source
+        graph.end = sink
         return graph
 
     def bfs_find_path(self) -> list[Edge]:
@@ -158,3 +172,12 @@ class Graph():
             total += bottleneck
 
         return total
+    
+    def solve(self):
+        T = 0
+        num = 0
+        while num < self.nb_of_drones:
+            T += 1
+            graph = self.build_time_expanded(T)
+            num = graph.max_flow()
+        return T

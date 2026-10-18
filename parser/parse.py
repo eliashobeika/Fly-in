@@ -180,7 +180,7 @@ class Parser():
             raise ParserError(None, "Graph has no end zone")
         if self.nb_of_drones == None:
             raise ParserError(None, "Number of drones was never parsed")
-        graph.start.cur_drones = self.nb_of_drones
+        graph.nb_of_drones = self.nb_of_drones
         #connections
         for c in self.connections:
             try:

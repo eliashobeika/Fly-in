@@ -8,8 +8,13 @@ def main():
     graph.move_list = [[("hub", "corridorA"), ("hub, roof1"), ("roof1, roof2")]]
     #renderer = Renderer(graph)
     #renderer.run()
+    print("og graph: ")
+    graph.output()
     residual = graph.build_time_expanded()
+    print("time expanded residual graph: ")
     residual.output()
+    nb_iter = graph.solve()
+    print(f"Solution: {nb_iter}")
 
 if __name__ == "__main__":
     main()
