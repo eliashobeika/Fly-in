@@ -1,4 +1,5 @@
-from vertex import Vertex, VertexType, VertexError
+from vertex import Vertex, VertexError
+from vertex import VertexType
 from graph import Graph, GraphError
 from edge import EdgeError
 
@@ -181,6 +182,7 @@ class Parser():
         if self.nb_of_drones == None:
             raise ParserError(None, "Number of drones was never parsed")
         graph.nb_of_drones = self.nb_of_drones
+        graph.start.cur_drones = self.nb_of_drones
         #connections
         for c in self.connections:
             try:

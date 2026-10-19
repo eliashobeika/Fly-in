@@ -39,8 +39,14 @@ class Renderer():
         y_offset_bottom = x_offset
         y_offset_top = height // 6
 
-        x_zone_size = (width - 2 * x_offset) // (x_max * 3) #3 because 2 for edge and 1 for zone
-        y_zone_size = (height - y_offset_top - y_offset_bottom) // (y_max * 3)
+        try:
+            x_zone_size = (width - 2 * x_offset) // (x_max * 3) #3 because 2 for edge and 1 for zone
+        except ZeroDivisionError:
+            x_zone_size = 999999
+        try:
+            y_zone_size = (height - y_offset_top - y_offset_bottom) // (y_max * 3)
+        except ZeroDivisionError:
+            y_zone_size = 999999
 
         zone_size = min(x_zone_size, y_zone_size)
         #clamp up and down

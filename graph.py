@@ -1,4 +1,5 @@
-from vertex import Vertex, VertexType
+from vertex import Vertex
+from vertex_type import VertexType
 from edge import Edge
 from collections import deque
 
@@ -71,7 +72,7 @@ class Graph():
             print(vertex.name + ": ", end="")
             flag: bool = False
             for edge in vertex.edges:
-                if edge.capacity != 0: #dont show reverse edges
+                if not edge.is_reverse:
                     if not flag:
                         flag = True
                         print(edge.dst.name, end="")
@@ -79,7 +80,7 @@ class Graph():
                         print(", " + edge.dst.name, end="")
             print()
 
-    def build_time_expanded(self, T: int = 2) -> "Graph":
+    def build_time_expanded(self, T: int = 1) -> "Graph":
         graph = Graph()
         for vertex in self.vertices.values():
             if vertex.v_type == VertexType.BLOCKED:
@@ -105,14 +106,27 @@ class Graph():
                     in_ = graph.vertices[e.dst.name + "_" + str(i + x) + "_in"] #rand_1_in
                     graph._add_edge_residual(out.name,in_.name, e.max_link_capacity)
         #source
-        start: Vertex = graph.vertices[self.start.name + "_0_in"]
-        source: Vertex = Vertex("source", 0, 0)
+        name: str = "a"
+        while True:
+            try:
+                source = Vertex(name, 0, 0)
+                break
+            except GraphError:
+                name += "a"
         graph.vertices["source"] = source
         source.cur_drones = self.nb_of_drones
-        graph._add_edge_residual("source", start.name, self.nb_of_drones)
+        for i in range(0, T + 1):
+            start = graph.vertices[self.start.name + "_" + str(i) + "_in"]
+            graph._add_edge_residual("source", start.name, self.nb_of_drones)
         #sink
         ends: list[Vertex] = []
-        sink = Vertex("sink", 0, 0)
+        name = "b"
+        while True:
+            try:
+                sink = Vertex(name, 0, 0)
+                break
+            except GraphError:
+                name += "b"
         graph.vertices["sink"] = sink
         for i in range(0, T + 1):
             ends.append(graph.vertices[self.end.name + "_" + str(i) + "_out"])
@@ -124,11 +138,6 @@ class Graph():
         return graph
 
     def bfs_find_path(self) -> list[Edge]:
-        #guard
-        if self.start == self.end:
-            return []
-
-        #solve
         q: deque[Vertex] = deque([self.start])
         visited: dict[Vertex, Edge | None] = {self.start: None} #vertex is key and the edge it came from is value
         
@@ -159,25 +168,65 @@ class Graph():
         total = 0
 
         while True:
-            path = self.bfs_find_path()       # shortest augmenting path, or [] if none
-            if not path:                            # no path with spare capacity: done
+            path = self.bfs_find_path()
+            if not path:
                 break
 
-            bottleneck = min(edge.capacity for edge in path)   # tightest edge limits the flow
+            bottleneck = min(edge.capacity for edge in path)
 
             for edge in path:
-                edge.cur_link_capacity += bottleneck           # forward edge: less room left
-                edge.reverse.cur_link_capacity -= bottleneck   # reverse edge: more room (can undo)
+                edge.cur_link_capacity += bottleneck
+                edge.reverse.cur_link_capacity -= bottleneck
 
             total += bottleneck
 
         return total
-    
-    def solve(self):
-        T = 0
-        num = 0
-        while num < self.nb_of_drones:
-            T += 1
-            graph = self.build_time_expanded(T)
-            num = graph.max_flow()
-        return T
+
+    def extract_paths(self, graph: "Graph", t: int):
+        move_list: list[list[tuple[str, str, int]]] = []
+        move_buffer: list[tuple[str, str, int]] = []
+        for i in range(t):
+            cur_moves: list[tuple[str, str, int]] = []
+            cur_moves += move_buffer
+            move_buffer = []
+            for vertex in self.vertices.values():
+                name: str = vertex.name + "_" + str(i) + "_out"
+                if name not in graph.vertices:
+                    continue
+                for e in graph.vertices[name].edges:
+                    if e.dst == graph.end or e.is_reverse: #graph.end here is sink
+                        continue
+                    flow: int = e.cur_link_capacity
+                    if flow == 0:
+                        continue
+                    src_name: str = vertex.name
+                    dst_name: str = "_".join(e.dst.name.split("_")[:-2])
+                    dst_turn = int("_".join(e.dst.name.split("_")[-2]))
+                    if src_name == dst_name:
+                        continue
+                    if dst_turn - i == 2:
+                        cur_moves.append((vertex.name, dst_name, flow, "depart"))
+                        move_buffer.append((vertex.name, dst_name, flow, "arrive"))
+                    else:
+                        cur_moves.append((vertex.name, dst_name, flow, "move"))
+            move_list.append(cur_moves)
+        return move_list
+
+    def solve(self) -> int:
+        if self.bfs_find_path() == []:
+            return None
+
+        max_t = 1
+        while self.build_time_expanded(max_t).max_flow() < self.nb_of_drones:
+            max_t *= 2
+
+        lo = max_t // 2 + 1
+        hi = max_t
+        while lo < hi:
+            mid = lo + (hi - lo) // 2
+            if self.build_time_expanded(mid).max_flow() >= self.nb_of_drones:
+                hi = mid
+            else:
+                lo = mid + 1
+        return lo
+        

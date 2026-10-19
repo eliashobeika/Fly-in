@@ -5,16 +5,29 @@ def main():
     p = Parser()
     p.parse_config("config.txt")
     graph = p.build_graph()
-    graph.move_list = [[("hub", "corridorA"), ("hub, roof1"), ("roof1, roof2")]]
-    #renderer = Renderer(graph)
-    #renderer.run()
-    print("og graph: ")
-    graph.output()
-    residual = graph.build_time_expanded()
-    print("time expanded residual graph: ")
-    residual.output()
+
+    #print("og graph: ")
+    #graph.output()
+    #residual = graph.build_time_expanded(5)
+    #print("time expanded residual graph: ")
+    #residual.output()
+
     nb_iter = graph.solve()
+    time_expanded_graph = graph.build_time_expanded(nb_iter)
+    time_expanded_graph.max_flow()
+
+    #for v in time_expanded_graph.vertices.values():
+    #    for e in v.edges:
+    #        if e.cur_link_capacity != 0 and not e.is_reverse:
+    #            print(e.src.name, e.dst.name, e.cur_link_capacity)
+
     print(f"Solution: {nb_iter}")
+    for i in range(len(graph.extract_paths(time_expanded_graph, nb_iter))):
+        print(graph.extract_paths(time_expanded_graph, nb_iter)[i])
+
+    renderer = Renderer(graph)
+    renderer.run()
+
 
 if __name__ == "__main__":
     main()
