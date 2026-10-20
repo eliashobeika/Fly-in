@@ -21,11 +21,12 @@ def main():
     #        if e.cur_link_capacity != 0 and not e.is_reverse:
     #            print(e.src.name, e.dst.name, e.cur_link_capacity)
 
+    move_list = graph.extract_paths(time_expanded_graph, nb_iter)
     print(f"Solution: {nb_iter}")
-    for i in range(len(graph.extract_paths(time_expanded_graph, nb_iter))):
-        print(graph.extract_paths(time_expanded_graph, nb_iter)[i])
+    for i in range(len(move_list)):
+        print(move_list[i])
 
-    renderer = Renderer(graph)
+    renderer = Renderer(graph, move_list)
     renderer.run()
 
 

@@ -12,7 +12,6 @@ class Graph():
         self.vertices: dict[str, Vertex] = {}
         self.start: Vertex | None = None
         self.end: Vertex | None = None
-        self.move_list: list[list[tuple[str, str]]] = []
         self.nb_of_drones: int
 
     def add_vertex(self, vertex: Vertex, special: str | None = None):
@@ -183,10 +182,10 @@ class Graph():
         return total
 
     def extract_paths(self, graph: "Graph", t: int):
-        move_list: list[list[tuple[str, str, int]]] = []
-        move_buffer: list[tuple[str, str, int]] = []
+        move_list: list[list[tuple[str, str, int, str]]] = []
+        move_buffer: list[tuple[str, str, int, str]] = []
         for i in range(t):
-            cur_moves: list[tuple[str, str, int]] = []
+            cur_moves: list[tuple[str, str, int, str]] = []
             cur_moves += move_buffer
             move_buffer = []
             for vertex in self.vertices.values():

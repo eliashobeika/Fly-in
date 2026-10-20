@@ -1,9 +1,12 @@
 import pygame
+from pygame import Vector2
 from graph import Graph
 from .zone import draw_zone
 from functools import lru_cache
 from pygame_widgets.button import Button
 import pygame_widgets
+from .animation import AnimationPlayer
+from pathlib import Path
 
 class RendererError(Exception):
     '''Simple exception raised uniquely by renderer'''
@@ -11,10 +14,11 @@ class RendererError(Exception):
         super().__init__(message)
 
 class Renderer():
-    def __init__(self, graph: Graph):
+    def __init__(self, graph: Graph, move_list: list[list[tuple[str, str, int, str]]] = []):
         self.graph = graph
         self.turn_num: int = 0
         self.round_num: int = 0
+        self.animation_player: AnimationPlayer = AnimationPlayer(graph, move_list)
 
     @staticmethod
     @lru_cache(maxsize=4096)
@@ -65,7 +69,7 @@ class Renderer():
                 type = "End"
             draw_zone(surface, v, zone_size, x_offset, y_offset_top, cam_x, cam_y, type)
 
-        return zone_size
+        return (zone_size, x_offset, y_offset_top)
 
     def draw_ui(self, surface: pygame.Surface, btns: list[Button], size: int, width: int, height: int):
         btn_w = size * 2
@@ -105,9 +109,8 @@ class Renderer():
         surface.blit(turn_txt, turn_rect)
         surface.blit(round_txt, round_rect)
 
-    @staticmethod
-    def test():
-        print("hi")
+    def test(self):
+        self.animation_player.anim_playing = True
 
     def run(self) -> None:
         pygame.init()
@@ -120,13 +123,14 @@ class Renderer():
         cam_x: int = 0
         cam_y: int = 0
         speed: int = 10
+        image = pygame.image.load(Path(__file__).parent / "drone.png").convert_alpha()
 
         width, height = screen.get_size()
         og_width, og_height = width, height
 
         #Init buttons
         btns: list[Button] = []
-        btns.append(Button(screen, 1, 1, 1, 1, text="Sim turn", onClick=Renderer.test))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Sim turn", onClick=self.test))
         btns.append(Button(screen, 1, 1, 1, 1, text="Sim round"))
         btns.append(Button(screen, 1, 1, 1, 1, text="Undo"))
         btns.append(Button(screen, 1, 1, 1, 1, text="Redo"))
@@ -142,8 +146,7 @@ class Renderer():
         running = True
 
         while running:
-            dt = clock.tick(60) / 1000  # seconds since last frame, capped at 60 FPS
-
+            dt: int = clock.tick(60) / 1000  # seconds since last frame, capped at 60 FPS
             # Events
             events = pygame.event.get()
             for event in events:
@@ -175,8 +178,11 @@ class Renderer():
             #pygame.draw.circle(screen, COLORS["lime"], (200, 300), 64, 3)
             #screen.blit(drone, drone_rect)
             #screen.blit(text, (200, 300))
-            zone_size = self.draw_grid(screen, og_width, og_height, width, height, cam_x, cam_y)
+            zone_size, x_offset, y_offset = self.draw_grid(screen, og_width, og_height, width, height, cam_x, cam_y)
             self.draw_ui(screen, btns, zone_size, width, height)
+            self.round_num, self.turn_num = self.animation_player.update(dt)
+            if self.animation_player.anim_playing == True:
+                self.animation_player.draw_drone(screen, image, zone_size, cam_x, cam_y, x_offset, y_offset)
             pygame_widgets.update(events)
             window.flip()
 
