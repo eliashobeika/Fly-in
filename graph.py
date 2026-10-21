@@ -200,7 +200,7 @@ class Graph():
                         continue
                     src_name: str = vertex.name
                     dst_name: str = "_".join(e.dst.name.split("_")[:-2])
-                    dst_turn = int("_".join(e.dst.name.split("_")[-2]))
+                    dst_turn = int(e.dst.name.split("_")[-2])
                     if src_name == dst_name:
                         continue
                     if dst_turn - i == 2:

@@ -16,8 +16,6 @@ class RendererError(Exception):
 class Renderer():
     def __init__(self, graph: Graph, move_list: list[list[tuple[str, str, int, str]]] = []):
         self.graph = graph
-        self.turn_num: int = 0
-        self.round_num: int = 0
         self.animation_player: AnimationPlayer = AnimationPlayer(graph, move_list)
 
     @staticmethod
@@ -100,8 +98,8 @@ class Renderer():
         btns[3].setY(0)
         btns[3].font = font
 
-        turn_txt = font.render(f"Turn number: {self.turn_num}", True, (255, 255, 255), wraplength=0)
-        round_txt= font.render(f"Round number: {self.round_num}", True, (255, 255, 255), wraplength=0)
+        turn_txt = font.render(f"Turn number: {self.animation_player.i}", True, (255, 255, 255), wraplength=0)
+        round_txt= font.render(f"Round number: {self.animation_player.j}", True, (255, 255, 255), wraplength=0)
 
         turn_rect = turn_txt.get_rect(topleft=(0, 0))
         round_rect = round_txt.get_rect(topleft=(0, size // 2))
@@ -180,7 +178,7 @@ class Renderer():
             #screen.blit(text, (200, 300))
             zone_size, x_offset, y_offset = self.draw_grid(screen, og_width, og_height, width, height, cam_x, cam_y)
             self.draw_ui(screen, btns, zone_size, width, height)
-            self.round_num, self.turn_num = self.animation_player.update(dt)
+            self.animation_player.update(dt)
             if self.animation_player.anim_playing == True:
                 self.animation_player.draw_drone(screen, image, zone_size, cam_x, cam_y, x_offset, y_offset)
             pygame_widgets.update(events)

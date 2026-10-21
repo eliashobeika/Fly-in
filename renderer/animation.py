@@ -7,7 +7,7 @@ class AnimationPlayerError(Exception):
         super().__init__(message)
 
 class AnimationPlayer():
-    def __init__(self, graph: Graph, move_list: list[list[tuple[str, str, int, str]]], move_duration: float = 1.0):
+    def __init__(self, graph: Graph, move_list: list[list[tuple[str, str, int, str]]], move_duration: float = 0.2):
         self.graph = graph
         self.move_list = move_list
         self.move_duration = move_duration
@@ -23,9 +23,9 @@ class AnimationPlayer():
             for e in v.edges:
                 e.cur_link_capacity = 0
 
-    def update(self, dt: int) -> tuple[int, int]:
+    def update(self, dt: int) -> None:
         if not self.anim_playing:
-            return (self.i, self.j)
+            return
         if self.timer >= self.move_duration:
             if self.j >= len(self.move_list[self.i]):
                 self.j = 0
@@ -33,7 +33,7 @@ class AnimationPlayer():
                 self.reset_capacities()
                 self.timer = 0
                 self.anim_playing = False
-                return (self.i, self.j)
+                return
             self.timer = 0
         self.timer += dt
         if self.timer >= self.move_duration:
@@ -44,7 +44,7 @@ class AnimationPlayer():
             #do smth once over
             #if self.i >= len(self.move_list):
             #    self.anim_playing = False   # done
-        return (self.i, self.j)
+        return
 
     def _get_drone_pos(self) -> Vector2:
         src, dst, _, m_type = self.move_list[self.i][self.j]
@@ -63,10 +63,10 @@ class AnimationPlayer():
                 pos = middle.lerp(e_coord, t)
         return pos
     
-    def _change_edge_capacity(self, src: str, dst: str, flow: int):
-        edge = next((e for e in self.graph.vertices[src].edges if e.dst.name == dst))
+    def _change_edge_capacity(self, source: str, dest: str, flow: int):
+        edge = next((e for e in self.graph.vertices[source].edges if e.dst.name == dest))
         edge.cur_link_capacity += flow
-        edge = next((e for e in self.graph.vertices[dst].edges if e.src.name == dst))
+        edge = next((e for e in self.graph.vertices[dest].edges if e.dst.name == source))
         edge.cur_link_capacity += flow
 
     def apply_move(self):
@@ -82,7 +82,7 @@ class AnimationPlayer():
                 self._change_edge_capacity(src, dst, flow)
             case "arrive":
                 vertices[dst].cur_drones += flow
-                self._change_edge_capacity(src, dst, flow)
+                self._change_edge_capacity(src, dst, -flow)
                 
 
     def draw_drone(self, surface: pygame.Surface, image: pygame.image, zone_size: int, cam_x: int, cam_y: int, x_offset: int, y_offset: int):

@@ -22,9 +22,9 @@ def main():
     #            print(e.src.name, e.dst.name, e.cur_link_capacity)
 
     move_list = graph.extract_paths(time_expanded_graph, nb_iter)
-    print(f"Solution: {nb_iter}")
-    for i in range(len(move_list)):
-        print(move_list[i])
+    #print(f"Solution: {nb_iter}")
+    #for i in range(len(move_list)):
+    #    print(move_list[i])
 
     renderer = Renderer(graph, move_list)
     renderer.run()
