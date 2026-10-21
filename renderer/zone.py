@@ -1,6 +1,6 @@
 import pygame
 from vertex import Vertex
-from math import sqrt, pow
+from math import sqrt, pow, hypot
 
 COLORS = {
     "red": (255, 0, 0),
@@ -28,37 +28,33 @@ def draw_zone(surface: pygame.Surface, zone: Vertex, zone_size: int, offset_x: i
     if color not in COLORS:
         color = COLORS["blue"]
 
+    r = zone_size / 2
     #x and y coords of zone
     x: int = 3 * zone.x * zone_size + offset_x - cam_x
     y: int = 3 * zone.y * zone_size + offset_y - cam_y
-    center_x: int = x + zone_size//2
-    center_y: int = y + zone_size//2
+    center_x: int = x + r
+    center_y: int = y + r
     center = (center_x, center_y)
-    pygame.draw.circle(surface, color, center, zone_size/2, 3)
+    pygame.draw.circle(surface, color, center, r, 3)
 
     for edge in zone.edges:
         neighbor = edge.dst
-        start_pos: tuple[int, int] = (0, 0)
-        end_pos: tuple[int, int] = (0, 0)
+        #to not draw twice
+        if zone.name > neighbor.name:
+            continue
         x1: int = 3 * neighbor.x * zone_size + offset_x - cam_x
         y1: int = 3 * neighbor.y * zone_size + offset_y - cam_y
-        center_x1: int = x1 + zone_size/2
-        center_y1: int = y1 + zone_size/2
-        if zone.x == neighbor.x and zone.y > neighbor.y:
-            start_pos = (center_x, center_y - zone_size/2)
-            end_pos = (center_x1, center_y1 + zone_size/2)
-            center = ()
-        elif zone.y == neighbor.y and zone.x > neighbor.x:
-            start_pos = (center_x - zone_size/2, center_y)
-            end_pos = (center_x1 + zone_size/2, center_y1)
-        elif zone.x < neighbor.x and zone.y < neighbor.y:
-            start_pos = (center_x + sqrt(pow(zone_size/2, 2)/2), center_y + sqrt(pow(zone_size/2, 2)/2))
-            end_pos = (center_x1 - sqrt(pow(zone_size/2, 2)/2), center_y1 - sqrt(pow(zone_size/2, 2)/2))
-        elif zone.x < neighbor.x and zone.y > neighbor.y:
-            start_pos = (center_x + sqrt(pow(zone_size/2, 2)/2), center_y - sqrt(pow(zone_size/2, 2)/2))
-            end_pos = (center_x1 - sqrt(pow(zone_size/2, 2)/2), center_y1 + sqrt(pow(zone_size/2, 2)/2))
-        else:
+        center_x1: int = x1 + r
+        center_y1: int = y1 + r
+        dx = center_x1 - center_x
+        dy = center_y1 - center_y
+        d = hypot(dx, dy)
+        if d == 0:
             continue
+        #unit vectors
+        ux, uy = dx / d, dy / d
+        start_pos: tuple[int, int] = (center_x + ux * r, center_y + uy * r)
+        end_pos: tuple[int, int] = (center_x1 - ux * r, center_y1 - uy * r)
         pygame.draw.line(surface, (100, 100, 100), start_pos, end_pos, 3)
         mid_x = (start_pos[0] + end_pos[0]) / 2
         mid_y = (start_pos[1] + end_pos[1]) / 2
