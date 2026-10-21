@@ -204,12 +204,84 @@ class Graph():
                     if src_name == dst_name:
                         continue
                     if dst_turn - i == 2:
-                        cur_moves.append((vertex.name, dst_name, flow, "depart"))
-                        move_buffer.append((vertex.name, dst_name, flow, "arrive"))
+                        cur_moves.append((src_name, dst_name, flow, "depart"))
+                        move_buffer.append((src_name, dst_name, flow, "arrive"))
                     else:
-                        cur_moves.append((vertex.name, dst_name, flow, "move"))
+                        cur_moves.append((src_name, dst_name, flow, "move"))
             move_list.append(cur_moves)
         return move_list
+
+    @staticmethod
+    def order_turn(moves):
+        count = len(moves)
+
+        # must_come_after[i] = indexes of moves that can only run once move i has run
+        must_come_after = [[] for _ in range(count)]
+
+        # waiting_on[j] = how many moves still have to run before move j can run
+        waiting_on = [0] * count
+
+        for i, a in enumerate(moves):
+            for j, b in enumerate(moves):
+                if i == j:
+                    continue
+
+                # Zone rule: a must vacate a zone before b enters it
+                a_leaves_its_zone = a[3] != "arrive"   # an arriving drone is already on the link
+                b_enters_a_zone = b[3] != "depart"     # a departing drone doesn't land anywhere yet
+                zone_blocks = a_leaves_its_zone and b_enters_a_zone and a[0] == b[1]
+
+                # Link rule: a drone arriving frees the link, so it must run
+                # before a drone departing onto that same link (undirected, hence the sets)
+                same_link = {a[0], a[1]} == {b[0], b[1]}
+                link_blocks = a[3] == "arrive" and b[3] == "depart" and same_link
+
+                if zone_blocks or link_blocks:
+                    must_come_after[i].append(j)
+                    waiting_on[j] += 1
+
+        runnable = [i for i in range(count) if waiting_on[i] == 0]
+        ordered = []
+
+        while runnable:
+            i = runnable.pop()
+            ordered.append(moves[i])
+            for j in must_come_after[i]:
+                waiting_on[j] -= 1
+                if waiting_on[j] == 0:
+                    runnable.append(j)
+
+        # len(ordered) < count means a cycle (e.g. a swap)
+        return ordered
+
+    def format_turns(self, move_list):
+        start = self.start.name
+        drone_count = self.nb_of_drones
+        # Drones waiting in each zone, oldest first (all drones begin in the start zone)
+        drones_at_zone = {start: deque(range(1, drone_count + 1))}
+        # Drones currently travelling along a restricted link, keyed by (src, dst)
+        drones_on_link = {}
+        lines = []
+
+        for turn in move_list:          # already sorted
+            parts = []
+            for src, dst, flow, kind in turn:
+                for _ in range(flow):
+                    if kind == "arrive":
+                        drone = drones_on_link[(src, dst)].popleft()
+                    else:
+                        drone = drones_at_zone[src].popleft()
+
+                    if kind == "depart":
+                        # Drone is now on the link, so it's reported by connection name
+                        drones_on_link.setdefault((src, dst), deque()).append(drone)
+                        parts.append(f"D{drone}-{src}-{dst}")
+                    else:
+                        # "move" or "arrive": drone lands in dst
+                        drones_at_zone.setdefault(dst, deque()).append(drone)
+                        parts.append(f"D{drone}-{dst}")
+            lines.append(" ".join(parts))
+        return lines
 
     def solve(self) -> int:
         if self.bfs_find_path() == []:

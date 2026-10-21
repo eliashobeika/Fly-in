@@ -98,8 +98,8 @@ class Renderer():
         btns[3].setY(0)
         btns[3].font = font
 
-        turn_txt = font.render(f"Turn number: {self.animation_player.i}", True, (255, 255, 255), wraplength=0)
-        round_txt= font.render(f"Round number: {self.animation_player.j}", True, (255, 255, 255), wraplength=0)
+        turn_txt = font.render(f"Turn number: {self.animation_player.j}", True, (255, 255, 255), wraplength=0)
+        round_txt= font.render(f"Round number: {self.animation_player.i}", True, (255, 255, 255), wraplength=0)
 
         turn_rect = turn_txt.get_rect(topleft=(0, 0))
         round_rect = round_txt.get_rect(topleft=(0, size // 2))
@@ -109,6 +109,7 @@ class Renderer():
 
     def test(self):
         self.animation_player.anim_playing = True
+        
 
     def run(self) -> None:
         pygame.init()

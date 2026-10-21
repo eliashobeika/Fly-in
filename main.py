@@ -1,5 +1,6 @@
 from renderer import Renderer
 from parser import Parser
+from graph import Graph
 
 def main():
     p = Parser()
@@ -22,9 +23,12 @@ def main():
     #            print(e.src.name, e.dst.name, e.cur_link_capacity)
 
     move_list = graph.extract_paths(time_expanded_graph, nb_iter)
+    move_list = [Graph.order_turn(turn) for turn in move_list]
     #print(f"Solution: {nb_iter}")
     #for i in range(len(move_list)):
     #    print(move_list[i])
+    lines = graph.format_turns(move_list)
+    print("\n".join(lines))
 
     renderer = Renderer(graph, move_list)
     renderer.run()

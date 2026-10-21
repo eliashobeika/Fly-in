@@ -1,6 +1,7 @@
 import pygame
 from pygame import Vector2
 from graph import Graph
+from .command import Command, MoveCommand, EndRoundCommand
 
 class AnimationPlayerError(Exception):
     def __init__(self, message: str = "Unknown animation player error") -> None:
@@ -17,6 +18,8 @@ class AnimationPlayer():
         self.i = 0
         self.j = 0
         self.timer = 0
+        self.undo_stack: list[Command] = []
+        self.redo_stack: list[Command] = []
     
     def reset_capacities(self):
         for v in self.graph.vertices.values():
@@ -30,7 +33,9 @@ class AnimationPlayer():
             if self.j >= len(self.move_list[self.i]):
                 self.j = 0
                 self.i += 1
-                self.reset_capacities()
+                command = EndRoundCommand(self.graph, self.move_list[self.i-1])
+                command.execute()
+                self.undo_stack.append(command)
                 self.timer = 0
                 self.anim_playing = False
                 return
@@ -38,7 +43,9 @@ class AnimationPlayer():
         self.timer += dt
         if self.timer >= self.move_duration:
             self.anim_playing = False
-            self.apply_move()
+            command = MoveCommand(self.graph, self.move_list[self.i][self.j])
+            command.execute()
+            self.undo_stack.append(command)
             #move ahead in the move_list
             self.j += 1
             #do smth once over
@@ -62,28 +69,6 @@ class AnimationPlayer():
                 middle = (s_coord + e_coord) / 2
                 pos = middle.lerp(e_coord, t)
         return pos
-    
-    def _change_edge_capacity(self, source: str, dest: str, flow: int):
-        edge = next((e for e in self.graph.vertices[source].edges if e.dst.name == dest))
-        edge.cur_link_capacity += flow
-        edge = next((e for e in self.graph.vertices[dest].edges if e.dst.name == source))
-        edge.cur_link_capacity += flow
-
-    def apply_move(self):
-        src, dst, flow, m_type = self.move_list[self.i][self.j]
-        vertices = self.graph.vertices
-        match m_type:
-            case "move":
-                vertices[src].cur_drones -= flow
-                vertices[dst].cur_drones += flow
-                self._change_edge_capacity(src, dst, flow)
-            case "depart":
-                vertices[src].cur_drones -= flow
-                self._change_edge_capacity(src, dst, flow)
-            case "arrive":
-                vertices[dst].cur_drones += flow
-                self._change_edge_capacity(src, dst, -flow)
-                
 
     def draw_drone(self, surface: pygame.Surface, image: pygame.image, zone_size: int, cam_x: int, cam_y: int, x_offset: int, y_offset: int):
         if self.last_size != zone_size:
