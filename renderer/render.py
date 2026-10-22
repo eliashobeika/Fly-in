@@ -148,7 +148,6 @@ class Renderer():
             ap.j = 0
         elif isinstance(c, MoveCommand):
             ap.j += 1
-        
 
     def run(self) -> None:
         pygame.init()

@@ -8,7 +8,7 @@ class AnimationPlayerError(Exception):
         super().__init__(message)
 
 class AnimationPlayer():
-    def __init__(self, graph: Graph, move_list: list[list[tuple[str, str, int, str]]], move_duration: float = 1.0):
+    def __init__(self, graph: Graph, move_list: list[list[tuple[str, str, int, str]]], move_duration: float = 0.2):
         self.graph = graph
         self.move_list = move_list
         self.move_duration = move_duration
@@ -22,31 +22,33 @@ class AnimationPlayer():
         self.redo_stack: list[Command | list[Command]] = []
 
     def update(self, dt: int) -> None:
-        if not self.anim_playing:
-            return
-        if self.timer >= self.move_duration:
-            if self.j >= len(self.move_list[self.i]):
-                self.j = 0
-                self.i += 1
-                command = EndRoundCommand(self.graph, self.move_list[self.i-1])
-                command.execute()
-                self.undo_stack.append(command)
-                self.timer = 0
-                self.anim_playing = False
-                return
-            self.timer = 0
-        self.timer += dt
-        if self.timer >= self.move_duration:
+        if not self.anim_playing or self.i >= len(self.move_list):
             self.anim_playing = False
+            return
+        round_just_ended: bool = False
+        #when round is finished move to next
+        if self.j >= len(self.move_list[self.i]):
+            self.j = 0
+            self.i += 1
+            round_just_ended = True
+        if round_just_ended:
+            #do stuff
+            command = EndRoundCommand(self.graph, self.move_list[self.i-1])
+            command.execute()
+            self.undo_stack.append(command)
+            #finish
+            self.anim_playing = False
+        #if not all that, play anim
+        self.timer += dt
+        #anim is finished
+        if self.timer >= self.move_duration:
+            self.timer = 0
+            self.anim_playing = False
+            #increment when anim done
             command = MoveCommand(self.graph, self.move_list[self.i][self.j])
             command.execute()
             self.undo_stack.append(command)
-            #move ahead in the move_list
             self.j += 1
-            #do smth once over
-            #if self.i >= len(self.move_list):
-            #    self.anim_playing = False   # done
-        return
 
     def _get_drone_pos(self) -> Vector2:
         src, dst, _, m_type = self.move_list[self.i][self.j]
