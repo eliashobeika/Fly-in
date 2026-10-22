@@ -18,13 +18,8 @@ class AnimationPlayer():
         self.i = 0
         self.j = 0
         self.timer = 0
-        self.undo_stack: list[Command] = []
-        self.redo_stack: list[Command] = []
-    
-    def reset_capacities(self):
-        for v in self.graph.vertices.values():
-            for e in v.edges:
-                e.cur_link_capacity = 0
+        self.undo_stack: list[Command | list[Command]] = []
+        self.redo_stack: list[Command | list[Command]] = []
 
     def update(self, dt: int) -> None:
         if not self.anim_playing:

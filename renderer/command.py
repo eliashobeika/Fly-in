@@ -73,7 +73,7 @@ class EndRoundCommand(Command):
                     return
         
     def undo(self):
-        for move in round:
+        for move in self.round:
             src, dst, flow, m_type = move
             match m_type:
                 case "move":

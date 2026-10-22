@@ -7,6 +7,7 @@ from pygame_widgets.button import Button
 import pygame_widgets
 from .animation import AnimationPlayer
 from pathlib import Path
+from .command import Command, EndRoundCommand, MoveCommand
 
 class RendererError(Exception):
     '''Simple exception raised uniquely by renderer'''
@@ -107,8 +108,46 @@ class Renderer():
         surface.blit(turn_txt, turn_rect)
         surface.blit(round_txt, round_rect)
 
-    def test(self):
+    def _sim_turn(self):
+        self.animation_player.redo_stack = []
         self.animation_player.anim_playing = True
+
+    def _sim_round(self):
+        ...
+    
+    def _undo(self):
+        ap: AnimationPlayer = self.animation_player
+        if len(ap.undo_stack) == 0:
+            return
+        c: Command | list[Command] = ap.undo_stack.pop()
+        ap.redo_stack.append(c)
+        if isinstance(c, Command):
+            c.undo()
+        elif isinstance(c ):
+            for command in c:
+                command.undo()
+        if isinstance(c, EndRoundCommand):
+            ap.i -= 1
+            ap.j = len(ap.move_list[ap.i])
+        elif isinstance(c, MoveCommand):
+            ap.j -= 1
+    
+    def _redo(self):
+        ap: AnimationPlayer = self.animation_player
+        if len(ap.redo_stack) == 0:
+            return
+        c: Command | list[Command] = ap.redo_stack.pop()
+        ap.undo_stack.append(c)
+        if isinstance(c, Command):
+            c.execute()
+        elif isinstance(c ):
+            for command in c:
+                command.execute()
+        if isinstance(c, EndRoundCommand):
+            ap.i += 1
+            ap.j = 0
+        elif isinstance(c, MoveCommand):
+            ap.j += 1
         
 
     def run(self) -> None:
@@ -129,10 +168,10 @@ class Renderer():
 
         #Init buttons
         btns: list[Button] = []
-        btns.append(Button(screen, 1, 1, 1, 1, text="Sim turn", onClick=self.test))
-        btns.append(Button(screen, 1, 1, 1, 1, text="Sim round"))
-        btns.append(Button(screen, 1, 1, 1, 1, text="Undo"))
-        btns.append(Button(screen, 1, 1, 1, 1, text="Redo"))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Sim turn", onClick=self._sim_turn))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Sim round", onClick=self._sim_round))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Undo", onClick=self._undo))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Redo", onClick=self._redo))
         
         ##setting up drone img
         #drone = pygame.image.load("renderer/drone.png").convert_alpha()
