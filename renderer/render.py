@@ -18,6 +18,7 @@ class Renderer():
     def __init__(self, graph: Graph, move_list: list[list[tuple[str, str, int, str]]] = []):
         self.graph = graph
         self.animation_player: AnimationPlayer = AnimationPlayer(graph, move_list)
+        self.remaining_rounds: int = 0
 
     @staticmethod
     @lru_cache(maxsize=4096)
@@ -30,7 +31,7 @@ class Renderer():
         surf = Renderer._get_font(size).render(text, True, (255, 255, 255), wraplength=wrap)
         return surf, surf.get_bounding_rect()
 
-    def draw_grid(self, surface: pygame.Surface, full_width: int, full_height: int, width: int, height: int, cam_x: int, cam_y: int) -> int:
+    def draw_grid(self, surface: pygame.Surface, full_width: int, full_height: int, width: int, height: int, cam_x: int, cam_y: int) -> tuple[int, int, int]:
         
         if len(self.graph.vertices) == 0:
             raise RendererError("Empty graph cannot be displayed")
@@ -113,19 +114,21 @@ class Renderer():
         self.animation_player.anim_playing = True
 
     def _sim_round(self):
-        ...
+        ap = self.animation_player
+        ap.redo_stack = []
+        ap.anim_playing = True
+        try: #because we want to end on an end round command so i has to go out
+            self.remaining_rounds = len(ap.move_list[ap.i]) - ap.j
+        except IndexError:
+            return
     
     def _undo(self):
         ap: AnimationPlayer = self.animation_player
         if len(ap.undo_stack) == 0:
             return
-        c: Command | list[Command] = ap.undo_stack.pop()
+        c: Command = ap.undo_stack.pop()
         ap.redo_stack.append(c)
-        if isinstance(c, Command):
-            c.undo()
-        elif isinstance(c ):
-            for command in c:
-                command.undo()
+        c.undo()
         if isinstance(c, EndRoundCommand):
             ap.i -= 1
             ap.j = len(ap.move_list[ap.i])
@@ -136,13 +139,9 @@ class Renderer():
         ap: AnimationPlayer = self.animation_player
         if len(ap.redo_stack) == 0:
             return
-        c: Command | list[Command] = ap.redo_stack.pop()
+        c: Command = ap.redo_stack.pop()
         ap.undo_stack.append(c)
-        if isinstance(c, Command):
-            c.execute()
-        elif isinstance(c ):
-            for command in c:
-                command.execute()
+        c.execute()
         if isinstance(c, EndRoundCommand):
             ap.i += 1
             ap.j = 0
@@ -217,9 +216,11 @@ class Renderer():
             #screen.blit(text, (200, 300))
             zone_size, x_offset, y_offset = self.draw_grid(screen, og_width, og_height, width, height, cam_x, cam_y)
             self.draw_ui(screen, btns, zone_size, width, height)
-            self.animation_player.update(dt)
             if self.animation_player.anim_playing == True:
-                self.animation_player.draw_drone(screen, image, zone_size, cam_x, cam_y, x_offset, y_offset)
+                drone_arrived = self.animation_player.move_drone(dt, screen, image, zone_size, cam_x, cam_y, x_offset, y_offset)
+                if drone_arrived and self.remaining_rounds > 0:
+                    self.remaining_rounds -= 1
+                    self.animation_player.anim_playing = True #play again 
             pygame_widgets.update(events)
             window.flip()
 

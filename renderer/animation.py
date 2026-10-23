@@ -18,37 +18,46 @@ class AnimationPlayer():
         self.i = 0
         self.j = 0
         self.timer = 0
-        self.undo_stack: list[Command | list[Command]] = []
-        self.redo_stack: list[Command | list[Command]] = []
+        self.undo_stack: list[Command] = []
+        self.redo_stack: list[Command] = []
 
-    def update(self, dt: int) -> None:
-        if not self.anim_playing or self.i >= len(self.move_list):
-            self.anim_playing = False
-            return
-        round_just_ended: bool = False
-        #when round is finished move to next
+    def move_drone(self, dt: int, surface: pygame.Surface, image: pygame.image, zone_size: int, cam_x: int, cam_y: int, x_offset: int, y_offset: int) -> bool:
+        if not self.anim_playing:#safety guard
+            return False
+        if self.i >= len(self.move_list): #guard so we can end on a new round
+            return False
         if self.j >= len(self.move_list[self.i]):
-            self.j = 0
-            self.i += 1
-            round_just_ended = True
-        if round_just_ended:
-            #do stuff
-            command = EndRoundCommand(self.graph, self.move_list[self.i-1])
-            command.execute()
-            self.undo_stack.append(command)
-            #finish
-            self.anim_playing = False
-        #if not all that, play anim
+            command = EndRoundCommand(self.graph, self.move_list[self.i])
+            self._run_command(command)
+            return False
         self.timer += dt
-        #anim is finished
         if self.timer >= self.move_duration:
-            self.timer = 0
-            self.anim_playing = False
-            #increment when anim done
             command = MoveCommand(self.graph, self.move_list[self.i][self.j])
-            command.execute()
-            self.undo_stack.append(command)
+            self._run_command(command)
+            return True #only returns true if a drone arrived
+        else:
+            try:
+                self.draw_drone(surface, image, zone_size, cam_x, cam_y, x_offset, y_offset)
+            except IndexError:
+                self.anim_playing = False
+            return False
+
+    def _run_command(self, command: Command) -> None:
+        command.execute()
+        self.undo_stack.append(command)
+        self.update_coords()
+        self.anim_playing = False
+        self.timer = 0
+
+    def update_coords(self) -> None:
+        if self.j < len(self.move_list[self.i]):
             self.j += 1
+            return
+        if self.i < len(self.move_list): #out of bounds on purpose to end on a new round
+            self.i += 1
+            self.j = 0
+        else:
+            return
 
     def _get_drone_pos(self) -> Vector2:
         src, dst, _, m_type = self.move_list[self.i][self.j]
