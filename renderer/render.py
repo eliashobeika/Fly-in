@@ -100,6 +100,18 @@ class Renderer():
         btns[3].setY(0)
         btns[3].font = font
 
+        btns[4].setWidth(btn_w)
+        btns[4].setHeight(btn_h)
+        btns[4].setX(width - 2 * btn_w)
+        btns[4].setY(btn_h)
+        btns[4].font = font
+
+        btns[5].setWidth(btn_w)
+        btns[5].setHeight(btn_h)
+        btns[5].setX(width - btn_w)
+        btns[5].setY(btn_h)
+        btns[5].font = font
+
         turn_txt = font.render(f"Turn number: {self.animation_player.j}", True, (255, 255, 255), wraplength=0)
         round_txt= font.render(f"Round number: {self.animation_player.i}", True, (255, 255, 255), wraplength=0)
 
@@ -122,7 +134,7 @@ class Renderer():
         except IndexError:
             return
     
-    def _undo(self):
+    def _undo_turn(self):
         ap: AnimationPlayer = self.animation_player
         if len(ap.undo_stack) == 0:
             return
@@ -135,7 +147,7 @@ class Renderer():
         elif isinstance(c, MoveCommand):
             ap.j -= 1
     
-    def _redo(self):
+    def _redo_turn(self):
         ap: AnimationPlayer = self.animation_player
         if len(ap.redo_stack) == 0:
             return
@@ -147,6 +159,42 @@ class Renderer():
             ap.j = 0
         elif isinstance(c, MoveCommand):
             ap.j += 1
+    
+    def _undo_round(self):
+        ap: AnimationPlayer = self.animation_player
+        if len(ap.undo_stack) == 0:
+            return
+        c: Command = ap.undo_stack.pop()
+        ap.redo_stack.append(c)
+        c.undo()
+        if isinstance(c, EndRoundCommand):
+            ap.i -= 1
+            ap.j = len(ap.move_list[ap.i])
+        elif isinstance(c, MoveCommand):
+            ap.j -= 1
+            while ap.undo_stack and not isinstance(ap.undo_stack[-1], EndRoundCommand):
+                c = ap.undo_stack.pop()
+                ap.redo_stack.append(c)
+                c.undo()
+                ap.j -= 1
+    
+    def _redo_round(self):
+        ap: AnimationPlayer = self.animation_player
+        if len(ap.redo_stack) == 0:
+            return
+        c: Command = ap.redo_stack.pop()
+        ap.undo_stack.append(c)
+        c.execute()
+        if isinstance(c, EndRoundCommand):
+            ap.i += 1
+            ap.j = 0
+        elif isinstance(c, MoveCommand):
+            ap.j += 1
+            while ap.redo_stack and not isinstance(ap.redo_stack[-1], EndRoundCommand):
+                c = ap.redo_stack.pop()
+                ap.undo_stack.append(c)
+                c.execute()
+                ap.j += 1
 
     def run(self) -> None:
         pygame.init()
@@ -160,6 +208,7 @@ class Renderer():
         cam_y: int = 0
         speed: int = 10
         image = pygame.image.load(Path(__file__).parent / "drone.png").convert_alpha()
+        first_run = True #for cam_y
 
         width, height = screen.get_size()
         og_width, og_height = width, height
@@ -168,16 +217,10 @@ class Renderer():
         btns: list[Button] = []
         btns.append(Button(screen, 1, 1, 1, 1, text="Sim turn", onClick=self._sim_turn))
         btns.append(Button(screen, 1, 1, 1, 1, text="Sim round", onClick=self._sim_round))
-        btns.append(Button(screen, 1, 1, 1, 1, text="Undo", onClick=self._undo))
-        btns.append(Button(screen, 1, 1, 1, 1, text="Redo", onClick=self._redo))
-        
-        ##setting up drone img
-        #drone = pygame.image.load("renderer/drone.png").convert_alpha()
-        #drone = pygame.transform.scale(drone, (64, 64))
-        #drone_rect = drone.get_rect(center=(400, 300))
-        ##setting up text
-        #font = pygame.font.Font(None, 36)
-        #text = font.render("My name is: Slim Shady", True, (255, 255, 255))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Undo Turn", onClick=self._undo_turn))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Redo Turn", onClick=self._redo_turn))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Undo Rnd", onClick=self._undo_round))
+        btns.append(Button(screen, 1, 1, 1, 1, text="Redo Rnd", onClick=self._redo_round))
         
         running = True
 
@@ -215,6 +258,11 @@ class Renderer():
             #screen.blit(drone, drone_rect)
             #screen.blit(text, (200, 300))
             zone_size, x_offset, y_offset = self.draw_grid(screen, og_width, og_height, width, height, cam_x, cam_y)
+            if first_run == True:
+                y_max: int = max(v.y for v in self.graph.vertices.values())
+                y_min: int = min(v.y for v in self.graph.vertices.values())
+                cam_y -= (abs(y_max - y_min)) * zone_size + y_offset
+                first_run = False
             self.draw_ui(screen, btns, zone_size, width, height)
             if self.animation_player.anim_playing == True:
                 drone_arrived = self.animation_player.move_drone(dt, screen, image, zone_size, cam_x, cam_y, x_offset, y_offset)

@@ -25,6 +25,7 @@ class AnimationPlayer():
         if not self.anim_playing:#safety guard
             return False
         if self.i >= len(self.move_list): #guard so we can end on a new round
+            self.anim_playing = False
             return False
         if self.j >= len(self.move_list[self.i]):
             command = EndRoundCommand(self.graph, self.move_list[self.i])
