@@ -113,6 +113,7 @@ class Graph():
                     if i + x > T: #cuz i + 2 can exceed T
                         continue
                     in_ = graph.vertices[e.dst.name + "_" + str(i + x) + "_in"] #rand_1_in
+                    #if e.dst.v_type != VertexType.RESTRICTED or i % 2 == 0:
                     graph._add_edge_residual(out.name,in_.name, e.max_link_capacity, cost)
         #source
         name: str = "a"

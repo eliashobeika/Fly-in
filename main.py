@@ -23,6 +23,8 @@ def main():
     lines = graph.format_turns(move_list)
     print("\n".join(lines))
 
+    print("Sol:", nb_iter)
+
     renderer = Renderer(graph, move_list)
     renderer.run()
 
