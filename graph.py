@@ -182,105 +182,111 @@ class Graph():
         return total
 
     def extract_paths(self, graph: "Graph", t: int):
-        move_list: list[list[tuple[str, str, int, str]]] = []
-        move_buffer: list[tuple[str, str, int, str]] = []
-        for i in range(t):
-            cur_moves: list[tuple[str, str, int, str]] = []
-            cur_moves += move_buffer
-            move_buffer = []
-            for vertex in self.vertices.values():
-                name: str = vertex.name + "_" + str(i) + "_out"
-                if name not in graph.vertices:
+        def _format(name: str) -> str:
+            return "_".join(name.split("_")[:-2])
+        
+        move_list: list[list[tuple[int, str, str, str]]] = [[] for _ in range(t)]
+        for num in range(self.nb_of_drones):
+            cur: Vertex = graph.start
+            while cur != graph.end:
+                edge: Edge | None = None
+                for e in cur.edges:
+                    if e.is_reverse:
+                        continue
+                    if e.cur_link_capacity == 0:
+                        continue
+                    edge = e
+                    break
+                if edge == None:
+                    raise RuntimeError("Flow is wrong") #should never run
+                edge.cur_link_capacity -= 1
+                if cur == graph.start or edge.dst == graph.end: #source and sink are not included in path 
+                    cur = edge.dst
                     continue
-                for e in graph.vertices[name].edges:
-                    if e.dst == graph.end or e.is_reverse: #graph.end here is sink
-                        continue
-                    flow: int = e.cur_link_capacity
-                    if flow == 0:
-                        continue
-                    src_name: str = vertex.name
-                    dst_name: str = "_".join(e.dst.name.split("_")[:-2])
-                    dst_turn = int(e.dst.name.split("_")[-2])
-                    if src_name == dst_name:
-                        continue
-                    if dst_turn - i == 2:
-                        cur_moves.append((src_name, dst_name, flow, "depart"))
-                        move_buffer.append((src_name, dst_name, flow, "arrive"))
-                    else:
-                        cur_moves.append((src_name, dst_name, flow, "move"))
-            move_list.append(cur_moves)
+                if _format(cur.name) == _format(edge.dst.name): #wait edges
+                    cur = edge.dst
+                    continue
+                i = int(cur.name.split("_")[-2])
+                if i + 2 == int(edge.dst.name.split("_")[-2]):
+                    move_list[i].append((num + 1, _format(cur.name), _format(edge.dst.name), "depart"))
+                    move_list[i + 1].append((num + 1, _format(cur.name), _format(edge.dst.name), "arrive"))
+                else:
+                    move_list[i].append((num + 1, _format(cur.name), _format(edge.dst.name), "move"))
+                cur = edge.dst
         return move_list
 
     @staticmethod
-    def order_turn(moves):
-        count = len(moves)
+    def order_turn(moves: list[tuple[int, str, str, str]]) -> list[tuple[int, str, str, str]]:
+        dependencies: dict[int, set[int]] = {}
 
-        # must_come_after[i] = indexes of moves that can only run once move i has run
-        must_come_after = [[] for _ in range(count)]
+        for i in range(len(moves)):
+            dependencies[i] = set() #dependencies[3] = 4, means move 4 must execute before move 3
 
-        # waiting_on[j] = how many moves still have to run before move j can run
-        waiting_on = [0] * count
-
-        for i, a in enumerate(moves):
-            for j, b in enumerate(moves):
+        for i, (_, a_src, a_dst, a_kind) in enumerate(moves):
+            for j, (_, b_src, b_dst, b_kind) in enumerate(moves):
                 if i == j:
                     continue
 
-                # Zone rule: a must vacate a zone before b enters it
-                a_leaves_its_zone = a[3] != "arrive"   # an arriving drone is already on the link
-                b_enters_a_zone = b[3] != "depart"     # a departing drone doesn't land anywhere yet
-                zone_blocks = a_leaves_its_zone and b_enters_a_zone and a[0] == b[1]
+                zone_blocks = ( #B wants to move into the zone A is on
+                    a_src == b_dst
+                    and a_kind != "arrive"
+                    and b_kind != "depart"
+                )
 
-                # Link rule: a drone arriving frees the link, so it must run
-                # before a drone departing onto that same link (undirected, hence the sets)
-                same_link = {a[0], a[1]} == {b[0], b[1]}
-                link_blocks = a[3] == "arrive" and b[3] == "depart" and same_link
+                link_blocks = ( #B wants to move into the link A is on
+                    {a_src, a_dst} == {b_src, b_dst}
+                    and a_kind == "arrive"
+                    and b_kind == "depart"
+                )
 
                 if zone_blocks or link_blocks:
-                    must_come_after[i].append(j)
-                    waiting_on[j] += 1
+                    dependencies[j].add(i)  # j depends on i
 
-        runnable = [i for i in range(count) if waiting_on[i] == 0]
         ordered = []
+        remaining = set(range(len(moves)))
 
-        while runnable:
-            i = runnable.pop()
-            ordered.append(moves[i])
-            for j in must_come_after[i]:
-                waiting_on[j] -= 1
-                if waiting_on[j] == 0:
-                    runnable.append(j)
+        while remaining:
+            ready = []
 
-        # len(ordered) < count means a cycle (e.g. a swap)
+            for i in remaining:
+                if not (dependencies[i] & remaining):
+                    ready.append(i)
+
+            if not ready:
+                break  # Cycle: no valid ordering
+
+            for i in ready:
+                ordered.append(moves[i])
+                remaining.remove(i)
+
         return ordered
 
-    def format_turns(self, move_list):
-        start = self.start.name
-        drone_count = self.nb_of_drones
-        # Drones waiting in each zone, oldest first (all drones begin in the start zone)
-        drones_at_zone = {start: deque(range(1, drone_count + 1))}
-        # Drones currently travelling along a restricted link, keyed by (src, dst)
-        drones_on_link = {}
-        lines = []
+    def relabel_turns(self, move_list: list[list[tuple[int, str, str, str]]]) -> list[list[tuple[int, str, str, str]]]:
+        # takes the ordered move_list btw
+        label_swap: dict[int, int] = {}
+        counter: int = 1
+        new_move_list: list[list[tuple[int, str, str, str]]] = []
+        for round in move_list:
+            new_round: list[tuple[int, str, str, str]] = []
+            for move in round:
+                num, src, dst, kind = move
+                if num not in label_swap:
+                    label_swap[num] = counter
+                    counter += 1
+                new_round.append((label_swap[num], src, dst, kind))
+            new_move_list.append(new_round)
+        return new_move_list
 
-        for turn in move_list:          # already sorted
-            parts = []
-            for src, dst, flow, kind in turn:
-                for _ in range(flow):
-                    if kind == "arrive":
-                        drone = drones_on_link[(src, dst)].popleft()
-                    else:
-                        drone = drones_at_zone[src].popleft()
-
-                    if kind == "depart":
-                        # Drone is now on the link, so it's reported by connection name
-                        drones_on_link.setdefault((src, dst), deque()).append(drone)
-                        parts.append(f"D{drone}-{src}-{dst}")
-                    else:
-                        # "move" or "arrive": drone lands in dst
-                        drones_at_zone.setdefault(dst, deque()).append(drone)
-                        parts.append(f"D{drone}-{dst}")
-            lines.append(" ".join(parts))
+    def format_turns(self, move_list: list[tuple[int, str, str, str]]) -> list[str]:
+        lines: list[str] = []
+        for turn in move_list: #should be sorted by now
+            moves = []
+            for drone, src, dst, kind in turn:
+                if kind == "depart":
+                    moves.append(f"D{drone}-{src}-{dst}")
+                else:
+                    moves.append(f"D{drone}-{dst}")
+            lines.append(" ".join(moves))
         return lines
 
     def solve(self) -> int:

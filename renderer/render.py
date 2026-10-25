@@ -15,7 +15,7 @@ class RendererError(Exception):
         super().__init__(message)
 
 class Renderer():
-    def __init__(self, graph: Graph, move_list: list[list[tuple[str, str, int, str]]] = []):
+    def __init__(self, graph: Graph, move_list: list[list[tuple[int, str, str, str]]] = []):
         self.graph = graph
         self.animation_player: AnimationPlayer = AnimationPlayer(graph, move_list)
         self.remaining_rounds: int = 0
@@ -130,7 +130,7 @@ class Renderer():
         ap.redo_stack = []
         ap.anim_playing = True
         try: #because we want to end on an end round command so i has to go out
-            self.remaining_rounds = len(ap.move_list[ap.i]) - ap.j
+            self.remaining_rounds = len(ap.move_list[ap.i]) - ap.j - 1
         except IndexError:
             return
     

@@ -22,39 +22,39 @@ class Command(ABC):
         ...
 
 class MoveCommand(Command):
-    def __init__(self, graph: Graph, move: tuple[str, str, int, str]):
+    def __init__(self, graph: Graph, move: tuple[int, str, str, str]):
         super().__init__(graph)
         self.move = move
 
     def execute(self):
-        src, dst, flow, m_type = self.move
+        _, src, dst, m_type = self.move
         vertices = self.graph.vertices
         match m_type:
             case "move":
-                vertices[src].cur_drones -= flow
-                vertices[dst].cur_drones += flow
-                self._change_edge_capacity(src, dst, flow)
+                vertices[src].cur_drones -= 1
+                vertices[dst].cur_drones += 1
+                self._change_edge_capacity(src, dst, 1)
             case "depart":
-                vertices[src].cur_drones -= flow
-                self._change_edge_capacity(src, dst, flow)
+                vertices[src].cur_drones -= 1
+                self._change_edge_capacity(src, dst, 1)
             case "arrive":
-                vertices[dst].cur_drones += flow
-                self._change_edge_capacity(src, dst, -flow)
+                vertices[dst].cur_drones += 1
+                self._change_edge_capacity(src, dst, -1)
 
     def undo(self):
-        src, dst, flow, m_type = self.move
+        _, src, dst, m_type = self.move
         vertices = self.graph.vertices
         match m_type:
             case "move":
-                vertices[src].cur_drones += flow
-                vertices[dst].cur_drones -= flow
-                self._change_edge_capacity(src, dst, -flow)
+                vertices[src].cur_drones += 1
+                vertices[dst].cur_drones -= 1
+                self._change_edge_capacity(src, dst, -1)
             case "depart":
-                vertices[src].cur_drones += flow
-                self._change_edge_capacity(src, dst, -flow)
+                vertices[src].cur_drones += 1
+                self._change_edge_capacity(src, dst, -1)
             case "arrive":
-                vertices[dst].cur_drones -= flow
-                self._change_edge_capacity(src, dst, flow)
+                vertices[dst].cur_drones -= 1
+                self._change_edge_capacity(src, dst, 1)
 
 class EndRoundCommand(Command):
     def __init__(self, graph: Graph, round: list[tuple[str, str, int, str]]):
@@ -63,23 +63,23 @@ class EndRoundCommand(Command):
 
     def execute(self):
         for move in self.round:
-            src, dst, flow, m_type = move
+            _, src, dst, m_type = move
             match m_type:
                 case "move":
-                    self._change_edge_capacity(src, dst, -flow)
+                    self._change_edge_capacity(src, dst, -1)
                 case "depart":
-                    return
+                    pass
                 case "arrive":
-                    return
+                    pass
         
     def undo(self):
         for move in self.round:
-            src, dst, flow, m_type = move
+            _, src, dst, m_type = move
             match m_type:
                 case "move":
-                    self._change_edge_capacity(src, dst, flow)
+                    self._change_edge_capacity(src, dst, 1)
                 case "depart":
-                    return
+                    pass
                 case "arrive":
-                    return
+                    pass
 

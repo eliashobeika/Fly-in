@@ -8,7 +8,7 @@ class AnimationPlayerError(Exception):
         super().__init__(message)
 
 class AnimationPlayer():
-    def __init__(self, graph: Graph, move_list: list[list[tuple[str, str, int, str]]], move_duration: float = 0.2):
+    def __init__(self, graph: Graph, move_list: list[list[tuple[int, str, str, str]]], move_duration: float = 0.2):
         self.graph = graph
         self.move_list = move_list
         self.move_duration = move_duration
@@ -61,7 +61,7 @@ class AnimationPlayer():
             return
 
     def _get_drone_pos(self) -> Vector2:
-        src, dst, _, m_type = self.move_list[self.i][self.j]
+        _, src, dst, m_type = self.move_list[self.i][self.j]
         vertices = self.graph.vertices
         s_coord = Vector2(vertices[src].x, vertices[src].y)
         e_coord = Vector2(vertices[dst].x, vertices[dst].y)
