@@ -31,7 +31,7 @@ class Graph():
             self.end = vertex
         self.vertices[vertex.name] = vertex
 
-    def _add_vertex_residual(self, vertex: Vertex, i: int | None = None):
+    def _add_vertex_residual(self, og_graph: "Graph", vertex: Vertex, i: int | None = None):
         '''this is assumed to run before _add_edge_residual, thus the edge stuff has to be dealt with by the latter, i is for time expanded in particular'''
         salt = ""
         if i != None:
@@ -40,7 +40,10 @@ class Graph():
         out = Vertex(vertex.name + salt +"_out", 0, 0, VertexType.NORMAL)
         self.vertices[in_.name] = in_
         self.vertices[out.name] = out
-        self._add_edge_residual(in_.name, out.name, vertex.max_drones)
+        if vertex == og_graph.start or vertex == og_graph.end:
+            self._add_edge_residual(in_.name, out.name, og_graph.nb_of_drones)
+        else:
+            self._add_edge_residual(in_.name, out.name, vertex.max_drones)
         return (in_, out)
 
     def add_edge(self, name1: str, name2: str, max_link_capacity: int = 1):
@@ -50,7 +53,7 @@ class Graph():
         self.vertices[name1].add_edge(self.vertices[name2], max_link_capacity)
         self.vertices[name2].add_edge(self.vertices[name1], max_link_capacity)
     
-    def _add_edge_residual(self, name1: str, name2: str, max_link_capacity: int = 1):
+    def _add_edge_residual(self, name1: str, name2: str, max_link_capacity: int = 1, cost: int = 0):
         '''unidirectional_edges, must be run on in and out edges in residual graph'''
         if name1 not in self.vertices or name2 not in self.vertices:
             raise GraphError("You tried to connect a vertex that isn't in the graph")
@@ -58,8 +61,8 @@ class Graph():
         src = self.vertices[name1]
         dst = self.vertices[name2]
 
-        forward = Edge(src, dst, max_link_capacity)
-        backward = Edge(dst, src, max_link_capacity, True)
+        forward = Edge(src, dst, max_link_capacity, False, cost)
+        backward = Edge(dst, src, max_link_capacity, True, -cost)
         backward.cur_link_capacity = max_link_capacity
         forward.reverse = backward
         backward.reverse = forward
@@ -85,7 +88,7 @@ class Graph():
             if vertex.v_type == VertexType.BLOCKED:
                 continue
             for i in range(0, T + 1):
-                graph._add_vertex_residual(vertex, i)
+                graph._add_vertex_residual(self, vertex, i)
         #general
         for vertex in self.vertices.values():
             if vertex.v_type == VertexType.BLOCKED:
@@ -93,17 +96,24 @@ class Graph():
             for i in range(0, T):
                 out = graph.vertices[vertex.name + "_" + str(i) + "_out"] #hub_0_out
                 self_in = graph.vertices[vertex.name + "_" + str(i + 1) + "_in"] #hub_1_in
-                graph._add_edge_residual(out.name, self_in.name, self.nb_of_drones)
+                cost = 1000
+                if vertex.v_type == VertexType.PRIORITY:
+                    cost = 999
+                graph._add_edge_residual(out.name, self_in.name, self.nb_of_drones, cost)
                 for e in vertex.edges:
                     if e.dst.v_type == VertexType.BLOCKED:
                         continue
                     x = 1
+                    cost = 1000
                     if e.dst.v_type == VertexType.RESTRICTED:
                         x = 2
+                        cost = 2000
+                    elif e.dst.v_type == VertexType.PRIORITY:
+                        cost = 999
                     if i + x > T: #cuz i + 2 can exceed T
                         continue
                     in_ = graph.vertices[e.dst.name + "_" + str(i + x) + "_in"] #rand_1_in
-                    graph._add_edge_residual(out.name,in_.name, e.max_link_capacity)
+                    graph._add_edge_residual(out.name,in_.name, e.max_link_capacity, cost)
         #source
         name: str = "a"
         while True:
@@ -112,11 +122,10 @@ class Graph():
                 break
             except GraphError:
                 name += "a"
-        graph.vertices["source"] = source
+        graph.vertices[source.name] = source
         source.cur_drones = self.nb_of_drones
-        for i in range(0, T + 1):
-            start = graph.vertices[self.start.name + "_" + str(i) + "_in"]
-            graph._add_edge_residual("source", start.name, self.nb_of_drones)
+        start = graph.vertices[self.start.name + "_0_in"]
+        graph._add_edge_residual(source.name, start.name, self.nb_of_drones)
         #sink
         ends: list[Vertex] = []
         name = "b"
@@ -126,11 +135,11 @@ class Graph():
                 break
             except GraphError:
                 name += "b"
-        graph.vertices["sink"] = sink
+        graph.vertices[sink.name] = sink
         for i in range(0, T + 1):
             ends.append(graph.vertices[self.end.name + "_" + str(i) + "_out"])
         for end in ends:
-            graph._add_edge_residual(end.name, "sink", self.nb_of_drones)
+            graph._add_edge_residual(end.name, sink.name, self.nb_of_drones)
         
         graph.start = source
         graph.end = sink

@@ -12,7 +12,7 @@ class EdgeError(Exception):
 
 
 class Edge():
-    def __init__(self, src: Vertex, dst: Vertex, max_link_capacity: int = 1, is_reverse = False):
+    def __init__(self, src: Vertex, dst: Vertex, max_link_capacity: int = 1, is_reverse = False, cost: int = 0):
         if max_link_capacity <= 0:
             raise EdgeError("Max link capacity value cannot be null or negative")
         self.src: Vertex = src
@@ -21,6 +21,7 @@ class Edge():
         self.max_link_capacity: int = max_link_capacity
         self.reverse: Edge | None = None
         self.is_reverse: bool = is_reverse
+        self.cost: int = cost
 
     @property
     def capacity(self) -> int:
