@@ -3,12 +3,26 @@ from pygame import Vector2
 from graph import Graph
 from .command import Command, MoveCommand, EndRoundCommand
 
-class AnimationPlayerError(Exception):
-    def __init__(self, message: str = "Unknown animation player error") -> None:
-        super().__init__(message)
-
 class AnimationPlayer():
-    def __init__(self, graph: Graph, move_list: list[list[tuple[int, str, str, str]]], move_duration: float = 0.2):
+    '''
+    Animation player tracks the position of drones relative to
+    move_size, timer and move_duration and also tracks what move
+    we got to in the overall move_list using i and j
+    '''
+    def __init__(self, graph: Graph, move_list: list[list[tuple[int, str, str, str]]], move_duration: float = 0.5):
+        '''
+        This class keeps track of progress in move_list and also is part of the
+        undo/redo command design pattern implementation, owning the stacks 
+        and generating the commands in self.move_drone
+
+        move_list is indexed like so: self.move_list[self.i][self.j]
+
+        last_size caches zone_size to see if it changed to rescale the img
+        only when necessary. scaled is the cached, scaled image. They work
+        in tandem
+
+        timer is to track animation progress and move_duration is when each one ends
+        '''
         self.graph = graph
         self.move_list = move_list
         self.move_duration = move_duration
@@ -22,6 +36,10 @@ class AnimationPlayer():
         self.redo_stack: list[Command] = []
 
     def move_drone(self, dt: int, surface: pygame.Surface, image: pygame.image, zone_size: int, cam_x: int, cam_y: int, x_offset: int, y_offset: int) -> bool:
+        '''
+        Tracks animation timer and i and j state (if row is finished for example)
+        to create the correct commands and run them using helper _run_command
+        '''
         if not self.anim_playing:#safety guard
             return False
         if self.i >= len(self.move_list): #guard so we can end on a new round
@@ -44,6 +62,12 @@ class AnimationPlayer():
             return False
 
     def _run_command(self, command: Command) -> None:
+        '''
+        Runs after animation time runs out
+
+        executes command, updates i and j using update_cords helper,
+        resets timer and stops animation.
+        '''
         command.execute()
         self.undo_stack.append(command)
         self.update_coords()
@@ -51,6 +75,10 @@ class AnimationPlayer():
         self.timer = 0
 
     def update_coords(self) -> None:
+        '''
+        goes to next turn within the round if available, if not, it
+        goes to next round turn 0
+        '''
         if self.j < len(self.move_list[self.i]):
             self.j += 1
             return
@@ -61,6 +89,10 @@ class AnimationPlayer():
             return
 
     def _get_drone_pos(self) -> Vector2:
+        '''
+        returns the drone pos at a time t (self.timer)
+        relative to the source and destination coordinates and timer
+        '''
         _, src, dst, m_type = self.move_list[self.i][self.j]
         vertices = self.graph.vertices
         s_coord = Vector2(vertices[src].x, vertices[src].y)
@@ -78,6 +110,10 @@ class AnimationPlayer():
         return pos
 
     def draw_drone(self, surface: pygame.Surface, image: pygame.image, zone_size: int, cam_x: int, cam_y: int, x_offset: int, y_offset: int):
+        '''
+        Called every frame anim_playing is true,
+        draws the drone based on _get_drone_pos
+        '''
         if self.last_size != zone_size:
             self.scaled = pygame.transform.scale(image, (zone_size, zone_size))
         pos: Vector2 = self._get_drone_pos()

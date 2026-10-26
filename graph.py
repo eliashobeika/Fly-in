@@ -4,10 +4,29 @@ from edge import Edge
 from collections import deque
 
 class GraphError(Exception):
+    '''
+    Raised when subject rules are broken while building the graph
+    (same edge twice, self.start == self.end...)
+    '''
     def __init__(self, message: str = "Unknown graph error") -> None:
         super().__init__(message)
 
 class Graph():
+    '''
+    This class represents the graph, add_vertex and add_edge
+    are used to build it, output to debug it. It supports
+    the creation of a time expanded residual equivalent graph,
+    which is an another instance of the the same class.
+    Note: add_edge adds edges both ways, so careful handling of
+    capacity is required
+
+    bfs_find_path and bf_find_path can be used for a regular graph,
+    although they're mainly for max flow and min cost max flow,
+    which are meant to be used on time expanded ones.
+
+    solve, max_flow, min_cost_max_flow and extract_paths operate
+    on time expanded residual graphs
+    '''
     def __init__(self):
         self.vertices: dict[str, Vertex] = {}
         self.start: Vertex | None = None
@@ -15,6 +34,13 @@ class Graph():
         self.nb_of_drones: int
 
     def add_vertex(self, vertex: Vertex, special: str | None = None):
+        '''
+        May raise GraphError
+
+        special can be either "start", "end" or None, once a graph has
+        those locked in, they must be changed manually if needed, this function
+        throws an error 
+        '''
         if vertex.name in self.vertices:
             raise GraphError("You tried to add a vertex with a name that is already in the graph")
         if special == "start":
@@ -32,7 +58,11 @@ class Graph():
         self.vertices[vertex.name] = vertex
 
     def _add_vertex_residual(self, og_graph: "Graph", vertex: Vertex, i: int | None = None):
-        '''this is assumed to run before _add_edge_residual, thus the edge stuff has to be dealt with by the latter, i is for time expanded in particular'''
+        '''
+        This function turns a vertex A, into a ins and outs gate, with the connection
+        in between having the same capacity as A's "max drones" attribute. It doesn't 
+        deal with edges coming in "in_" or out of "out_"
+        '''
         salt = ""
         if i != None:
             salt = "_" + str(i)
@@ -47,14 +77,25 @@ class Graph():
         return (in_, out)
 
     def add_edge(self, name1: str, name2: str, max_link_capacity: int = 1):
-        '''bidirectional_edges'''
+        '''
+        May raise GraphError
+
+        Edges are built twice, that makes lookup easier with src and dst, but
+        capacity can be mutated if not handled carefully.
+        '''
         if name1 not in self.vertices or name2 not in self.vertices:
             raise GraphError("You tried to connect a vertex that isn't in the graph")
         self.vertices[name1].add_edge(self.vertices[name2], max_link_capacity)
         self.vertices[name2].add_edge(self.vertices[name1], max_link_capacity)
     
     def _add_edge_residual(self, name1: str, name2: str, max_link_capacity: int = 1, cost: int = 0):
-        '''unidirectional_edges, must be run on in and out edges in residual graph'''
+        '''
+        May raise GraphError
+
+        Since the time expanded graph should not allow travel back through
+        time, edges are built only in one direction here unlike add_edge,
+        but with a reverse (residual) edge to work with max flow
+        '''
         if name1 not in self.vertices or name2 not in self.vertices:
             raise GraphError("You tried to connect a vertex that isn't in the graph")
         
@@ -70,6 +111,9 @@ class Graph():
         dst.edges.append(backward)
 
     def output(self):
+        '''
+        Displays the graph in adjacency list format
+        '''
         for vertex in self.vertices.values():
             print(vertex.name + ": ", end="")
             flag: bool = False
@@ -83,6 +127,31 @@ class Graph():
             print()
 
     def build_time_expanded(self, T: int = 1) -> "Graph":
+        '''
+        T is time we're building for. source and sink are the start
+        and end of the new time expanded graph, source is tied only to
+        the original graph's start_0_in while sink is tied to all the end_x_out
+        zones for all x.
+
+        Priority zones are handled by costs, restricted zones are handled
+        by careful linking, zone_0_out is linked to zone_2_in (rather than zone_1_in like normal),
+        zone_1_out to zone_3_in...
+
+        When solving the graph, restricted zones take 2 turns, a drone moves to the connection
+        before it in 1 turn, and arrives on the zone on the next turn. This implementation frees up
+        the connection on the same turn where the drone moves from the connection to the restricted zones.
+        if want the connection to not be freed up until a turn after, uncomment this line:
+        
+        #if e.dst.v_type != VertexType.RESTRICTED or i % 2 == 0:
+
+        (can also experiment with i % 2 == 1)
+
+        and indent the next
+            graph._add_edge_residual(out.name,in_.name, e.max_link_capacity, cost)
+
+        This makes max flow not optimal anymore since it's a sliding window problem, but the solution
+        is only a couple of turns worse well within the benchmark limits.
+        '''
         graph = Graph()
         for vertex in self.vertices.values():
             if vertex.v_type == VertexType.BLOCKED:
@@ -147,6 +216,11 @@ class Graph():
         return graph
 
     def bfs_find_path(self) -> list[Edge]:
+        '''
+        This method ignores cost and capacity, it just finds the shortest path
+        defined by number of connections/edges. Faster than bf_find_path, used in max_flow
+        to find the correct T.
+        '''
         q: deque[Vertex] = deque([self.start])
         visited: dict[Vertex, Edge | None] = {self.start: None} #vertex is key and the edge it came from is value
         
@@ -174,6 +248,16 @@ class Graph():
         return path
 
     def max_flow(self) -> int:
+        '''
+        Takes graph built by self.build_time_expanded
+
+        Run repeatedly until result > self.nb_of_drones, used to find the optimal T
+        While it can work to get self.nb_of_drones drones from self.start to self.end
+        in time T, it ignores priorities and doesn't optimize for the throughput at everytime T
+        (secondary metric)
+        
+        It is faster than min_cost_max_flow which is why it's used in solve()
+        '''
         total = 0
 
         while True:
@@ -191,7 +275,22 @@ class Graph():
 
         return total
 
-    def extract_paths(self, graph: "Graph", t: int):
+    def extract_paths(self, graph: "Graph", t: int) -> list[tuple[int, str, str, str]]:
+        '''
+            Takes graph built by self.build_time_expanded
+
+            Returns list of moves as so: (drone_id, vertex_src_name, vertex_dst_name, move_type)
+            move_type can be depart, arrive or move. Move is for transit to normal vertex,
+            the other 2 have to do with restricted graphs
+
+            Meant to be run after max_flow or min_cost_max_flow. The graph is explored path by path,
+            decrementing edge capacity (set by flow algo) by 1 on every traversal, placing moves
+            in their correct move_list[time_stamp] and with a consistent label, until nb_of_drones have
+            arrived to sink (self.end)
+
+            Output is consistent round by round (at each timestamp), but moves may not be consistent turn by turn
+            (for the renderer), running order_turn is necessary for thatt,
+        '''
         def _format(name: str) -> str:
             return "_".join(name.split("_")[:-2])
         
@@ -227,6 +326,17 @@ class Graph():
 
     @staticmethod
     def order_turn(moves: list[tuple[int, str, str, str]]) -> list[tuple[int, str, str, str]]:
+        '''
+        Move: (drone_id, vertex_src_name, vertex_dst_name, move_type)
+
+        Topological sort of move_list outputted by extract_paths
+
+        it makes sure that for every vertex and transit edge (edge before restricted nodes),
+        drones leave before others arrive to make space..
+
+        ready should never be None since the time_expanded graph is a DAG, but in case that
+        happens, it exits safely rather than looping forever.
+        '''
         dependencies: dict[int, set[int]] = {}
 
         for i in range(len(moves)):
@@ -272,6 +382,13 @@ class Graph():
         return ordered
 
     def relabel_turns(self, move_list: list[list[tuple[int, str, str, str]]]) -> list[list[tuple[int, str, str, str]]]:
+        '''
+        Move: (drone_id, vertex_src_name, vertex_dst_name, move_type)
+
+        This is not necessary for correctness but for a prettier output.
+        Drones are relabeled in order of first discovered.
+        '''
+
         # takes the ordered move_list btw
         label_swap: dict[int, int] = {}
         counter: int = 1
@@ -288,6 +405,11 @@ class Graph():
         return new_move_list
 
     def format_turns(self, move_list: list[tuple[int, str, str, str]]) -> list[str]:
+        '''
+        Move: (drone_id, vertex_src_name, vertex_dst_name, move_type)
+
+        returns a list of moves in the required format: D(id)-(src_name)-(dst_name)
+        '''
         lines: list[str] = []
         for turn in move_list: #should be sorted by now
             moves = []
@@ -300,6 +422,18 @@ class Graph():
         return lines
 
     def solve(self) -> int:
+        """
+        Returns optimal T for building the time expanded graph and running min_cost_max_flow
+
+        First checks that the graph is solvable
+
+        Then tries to find optimal T for time expanded graph.
+        It runs an exponential search to find upper bound max_t, by building the graph
+        in increasing T's and running max flow to see if the result > nb_drones
+
+        After finding the upper bound, a binary search is performed to find optimal T.
+        (Which is the smallest T that satisfies the condition)
+        """
         if self.bfs_find_path() == []:
             return None
 

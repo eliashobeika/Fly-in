@@ -4,6 +4,11 @@ from graph import Graph, GraphError
 from edge import EdgeError
 
 class ParserError(Exception):
+    '''
+    Raised when a config file has an invalid line
+
+    it adds the line detected as a prefix to the message
+    '''
     def __init__(self, line_no: int | None, message: str = "Unknown Parser Error") -> None:
         if line_no is not None:
             prefix = f"Line {line_no}: "
@@ -12,6 +17,9 @@ class ParserError(Exception):
         super().__init__(f"{prefix}{message}")
 
 class ZoneData():
+    '''
+    Data needed to build a Vertex
+    '''
     def __init__(self):
         self.name: str
         self.x: int
@@ -24,6 +32,9 @@ class ZoneData():
 
 
 class ConnectionData():
+    '''
+    Data needed to build an edge
+    '''
     def __init__(self):
         self.src: str
         self.dst: str
@@ -32,13 +43,29 @@ class ConnectionData():
 
 
 class Parser():
+    '''
+    Parsing was divided into 2 functions
+
+    parse_config checks the format of the config file, and stores the parsed
+    data in class fields
+
+    build_config builds the graph from class fields while checking for graph logic
+    errors raised from graph, vertex and edges related functions
+    '''
     def __init__(self):
+        '''parse_config will fill those fields'''
         self.hubs: list[ZoneData] = []
         self.connections: list[ConnectionData] = []
         self.data_is_parsed: bool = False
         self.nb_of_drones: int | None = None
 
     def parse_config(self, filename: str) -> None:
+        '''
+        Only checks the format of the config file and stores data
+        in class fields.
+
+        Updates fields everytime it is rerun.
+        '''
         #resetting stuff
         self.hubs = []
         self.connections = []
@@ -166,6 +193,10 @@ class Parser():
         self.data_is_parsed = True
     
     def build_graph(self) -> Graph:
+        '''
+        builds the graph and catches GraphError errors and turns them
+        into parser error
+        '''
         if self.data_is_parsed == False:
             raise ParserError(None, "You should call Parser.parse_config before Parser.build_config")
         graph = Graph()

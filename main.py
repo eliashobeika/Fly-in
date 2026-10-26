@@ -14,11 +14,14 @@ def main():
     #residual.output()
 
     nb_iter = graph.solve()
+    if nb_iter == None:
+        print("No path from start to end")
+        return
     time_expanded_graph = graph.build_time_expanded(nb_iter)
     time_expanded_graph.max_flow()
 
     move_list = graph.extract_paths(time_expanded_graph, nb_iter)
-    move_list = [Graph.order_turn(turn) for turn in move_list]
+    move_list = [Graph.order_turn(rnd) for rnd in move_list]
     move_list = graph.relabel_turns(move_list)
     lines = graph.format_turns(move_list)
     print("\n".join(lines))

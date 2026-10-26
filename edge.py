@@ -7,12 +7,17 @@ if TYPE_CHECKING:
 from vertex_type import VertexType
 
 class EdgeError(Exception):
+    '''Error raised on invalid max_link_capacity'''
     def __init__(self, message: str = "Unknown Edge error") -> None:
         super().__init__(message)
 
 
 class Edge():
     def __init__(self, src: Vertex, dst: Vertex, max_link_capacity: int = 1, is_reverse = False, cost: int = 0):
+        '''
+        Reverse and is_reverse are only relevant for backwards edges in
+        time expanded graph. Same for cosr which doesnt show on render
+        '''
         if max_link_capacity <= 0:
             raise EdgeError("Max link capacity value cannot be null or negative")
         self.src: Vertex = src
@@ -25,4 +30,7 @@ class Edge():
 
     @property
     def capacity(self) -> int:
+        '''
+        Shortuct for remaining capacity
+        '''
         return self.max_link_capacity - self.cur_link_capacity 

@@ -1,13 +1,13 @@
 import pygame
-from pygame import Vector2
 from graph import Graph
-from .zone import draw_zone
 from functools import lru_cache
 from pygame_widgets.button import Button
 import pygame_widgets
 from .animation import AnimationPlayer
 from pathlib import Path
 from .command import Command, EndRoundCommand, MoveCommand
+from vertex import Vertex
+from math import hypot
 
 class RendererError(Exception):
     '''Simple exception raised uniquely by renderer'''
@@ -15,24 +15,146 @@ class RendererError(Exception):
         super().__init__(message)
 
 class Renderer():
+    '''
+        Main rendering loop lives here, it renders the original graph
+        and uses self.animation_player to render the move list
+    '''
     def __init__(self, graph: Graph, move_list: list[list[tuple[int, str, str, str]]] = []):
+        '''
+        Remaining_turn is used for sim_turn to see how many moves
+        must be executed
+        '''
         self.graph = graph
         self.animation_player: AnimationPlayer = AnimationPlayer(graph, move_list)
-        self.remaining_rounds: int = 0
+        self.remaining_turns: int = 0
+
+    colors = {
+        "red": (255, 0, 0),
+        "green": (0, 180, 0),
+        "blue": (0, 100, 255),
+        "yellow": (255, 220, 0),
+        "orange": (255, 140, 0),
+        "purple": (150, 0, 200),
+        "pink": (255, 80, 160),
+        "cyan": (0, 200, 200),
+        "lime": (100, 220, 0),
+        "teal": (0, 150, 130),
+        "navy": (0, 40, 150),
+        "magenta": (220, 0, 150),
+        "brown": (150, 80, 30),
+        "gold": (220, 170, 0),
+        "olive": (130, 140, 0),
+        "gray": (128, 128, 128),
+    }
 
     @staticmethod
     @lru_cache(maxsize=4096)
     def _get_font(size: int) -> pygame.font.Font:
+        '''
+        Used mostly in render_text
+
+        Uses default pygame font with custom size.
+
+        Size is derived from screen, it is cached to only recreate the font
+        when screen is resized, not on every new frame.
+        '''
         return pygame.font.Font(None, size)
 
     @staticmethod
     @lru_cache(maxsize=4096)
     def render_text(text: str, size: int, wrap: int = 0):
+        '''
+        Uses get_font to render a text in a specific size.
+
+        Size is derived from screen, it is cached to only recreate the font
+        when screen is resized, not on every new frame.
+
+        wrap = 0 means no wrapping wrap > 0 means text will wrap at this pixel width
+        (not character count) 
+        '''
         surf = Renderer._get_font(size).render(text, True, (255, 255, 255), wraplength=wrap)
         return surf, surf.get_bounding_rect()
 
-    def draw_grid(self, surface: pygame.Surface, full_width: int, full_height: int, width: int, height: int, cam_x: int, cam_y: int) -> tuple[int, int, int]:
+    @staticmethod
+    def draw_zone(surface: pygame.Surface, zone: Vertex, zone_size: int, offset_x: int, offset_y: int, cam_x: int, cam_y: int, v_type: str = ""):
+        '''
+        Draws a zone representation
+
+        The edges are drawn from center to center minus the parts inside the circle
+        If color is not in Renderer.colors, defaults to blue.
+
+        x and y are multiplied by 3 because each zone is surrounded left and right, up and down by
+        distances of length zone_size to draw edges on
+        '''
+        color = zone.color
+        if color not in Renderer.colors:
+            color = Renderer.colors["blue"]
+
+        r = zone_size / 2
+        #x and y coords of zone
+        x: int = 3 * zone.x * zone_size + offset_x - cam_x
+        y: int = 3 * zone.y * zone_size + offset_y - cam_y
+        center_x: int = x + r
+        center_y: int = y + r
+        center = (center_x, center_y)
+        pygame.draw.circle(surface, color, center, r, 3)
+
+        for edge in zone.edges:
+            neighbor = edge.dst
+            #to not draw twice
+            if zone.name > neighbor.name:
+                continue
+            x1: int = 3 * neighbor.x * zone_size + offset_x - cam_x
+            y1: int = 3 * neighbor.y * zone_size + offset_y - cam_y
+            center_x1: int = x1 + r
+            center_y1: int = y1 + r
+            dx = center_x1 - center_x
+            dy = center_y1 - center_y
+            d = hypot(dx, dy)
+            if d == 0:
+                continue
+            #unit vectors
+            ux, uy = dx / d, dy / d
+            start_pos: tuple[int, int] = (center_x + ux * r, center_y + uy * r)
+            end_pos: tuple[int, int] = (center_x1 - ux * r, center_y1 - uy * r)
+            pygame.draw.line(surface, (100, 100, 100), start_pos, end_pos, 3)
+            mid_x = (start_pos[0] + end_pos[0]) / 2
+            mid_y = (start_pos[1] + end_pos[1]) / 2
+            mid = (mid_x, mid_y)
+            link_text, _ = Renderer.render_text(f"{edge.cur_link_capacity}/{edge.max_link_capacity}", zone_size // 2)
+            link_rect = link_text.get_rect(center=mid)
+            surface.blit(link_text, link_rect)
+
+        name, _ = Renderer.render_text(zone.name, zone_size // 3, zone_size)
+        zone_type, _ = Renderer.render_text(f"{v_type} {zone.v_type.value}", zone_size // 3, zone_size)
+        drone_count, bounds = Renderer.render_text(f"{zone.cur_drones}/{zone.max_drones}", zone_size // 2)
+
+        name_rect = name.get_rect(center=(x + zone_size/2 , center_y - zone_size * 0.8))
+        zone_type_rect = zone_type.get_rect(center=(x + zone_size/2, center_y + zone_size * 0.8))
         
+        surface.blit(name, name_rect)
+        surface.blit(zone_type, zone_type_rect)
+        surface.blit(drone_count, (center_x - bounds.centerx, center_y - bounds.centery))
+        
+
+    def draw_grid(self, surface: pygame.Surface, full_width: int, full_height: int, width: int, height: int, cam_x: int, cam_y: int) -> tuple[int, int, int]:
+        '''
+        Returns zone_size, x and y offset (from top)
+
+        params full_width and full_height means screen dimensions, width and height are window dimensions,
+        cam_x and cam_y are simply offsets for the user's move arrow
+
+        It first calculates zone_size based on number of vertices horizontally and vertically.
+
+        It first sees the maximum zone_size where all the graph still fits horizontally,
+        then it does the same vertically.
+
+        Zones are as wide as they are tall, so it finds the minimum of that.
+
+        Then the value is clamped so zone_size is not too small or too large
+
+        Then it draws and returns zone_size so ui size can be relative too.
+        '''
         if len(self.graph.vertices) == 0:
             raise RendererError("Empty graph cannot be displayed")
 
@@ -67,11 +189,16 @@ class Renderer():
                 type = "Start"
             elif v == self.graph.end:
                 type = "End"
-            draw_zone(surface, v, zone_size, x_offset, y_offset_top, cam_x, cam_y, type)
+            Renderer.draw_zone(surface, v, zone_size, x_offset, y_offset_top, cam_x, cam_y, type)
 
         return (zone_size, x_offset, y_offset_top)
 
-    def draw_ui(self, surface: pygame.Surface, btns: list[Button], size: int, width: int, height: int):
+    def draw_ui(self, surface: pygame.Surface, btns: list[Button], size: int, width: int):
+        '''
+        We don't know the acceptable button size relative to zone_size before the grid
+        is drawn. So we create the buttons with filler parameters (position and size),
+        then we draw the grid and fix the buttons position once zone_size is calculated.
+        '''
         btn_w = size * 2
         btn_h = size // 2
         font = Renderer._get_font(size // 2)
@@ -122,19 +249,30 @@ class Renderer():
         surface.blit(round_txt, round_rect)
 
     def _sim_turn(self):
+        '''
+        starts the animation in anim_player, once it is done
+        it will change the graph itself accordingly
+        '''
         self.animation_player.redo_stack = []
         self.animation_player.anim_playing = True
 
     def _sim_round(self):
+        '''
+        keeps turning the animation on until all the moves
+        in this round are processed
+        '''
         ap = self.animation_player
         ap.redo_stack = []
         ap.anim_playing = True
         try: #because we want to end on an end round command so i has to go out
-            self.remaining_rounds = len(ap.move_list[ap.i]) - ap.j - 1
+            self.remaining_turns = len(ap.move_list[ap.i]) - ap.j - 1
         except IndexError:
             return
     
     def _undo_turn(self):
+        '''
+        undoes a single turn without animation
+        '''
         ap: AnimationPlayer = self.animation_player
         if len(ap.undo_stack) == 0:
             return
@@ -148,6 +286,9 @@ class Renderer():
             ap.j -= 1
     
     def _redo_turn(self):
+        '''
+        redoes a single turn without animation
+        '''
         ap: AnimationPlayer = self.animation_player
         if len(ap.redo_stack) == 0:
             return
@@ -161,6 +302,9 @@ class Renderer():
             ap.j += 1
     
     def _undo_round(self):
+        '''
+        undoes a round without animation
+        '''
         ap: AnimationPlayer = self.animation_player
         if len(ap.undo_stack) == 0:
             return
@@ -179,6 +323,9 @@ class Renderer():
                 ap.j -= 1
     
     def _redo_round(self):
+        '''
+        redoes a round without animation
+        '''
         ap: AnimationPlayer = self.animation_player
         if len(ap.redo_stack) == 0:
             return
@@ -197,6 +344,14 @@ class Renderer():
                 ap.j += 1
 
     def run(self) -> None:
+        '''
+        Main rendering loop
+
+        Arrow keys pans the screen, Enter recenters to original position (centered on y axis)
+        S key toggles animation speed.
+
+        Fps is capped at 60
+        '''
         pygame.init()
         window = pygame.Window("Fly-in", resizable=True)
         window.maximize()
@@ -254,20 +409,17 @@ class Renderer():
 
             # Draw
             screen.fill((20, 20, 30))
-            #pygame.draw.circle(screen, COLORS["lime"], (200, 300), 64, 3)
-            #screen.blit(drone, drone_rect)
-            #screen.blit(text, (200, 300))
             zone_size, x_offset, y_offset = self.draw_grid(screen, og_width, og_height, width, height, cam_x, cam_y)
             if first_run == True:
                 y_max: int = max(v.y for v in self.graph.vertices.values())
                 y_min: int = min(v.y for v in self.graph.vertices.values())
                 cam_y -= (abs(y_max - y_min)) * zone_size + y_offset
                 first_run = False
-            self.draw_ui(screen, btns, zone_size, width, height)
+            self.draw_ui(screen, btns, zone_size, width)
             if self.animation_player.anim_playing == True:
                 drone_arrived = self.animation_player.move_drone(dt, screen, image, zone_size, cam_x, cam_y, x_offset, y_offset)
-                if drone_arrived and self.remaining_rounds > 0:
-                    self.remaining_rounds -= 1
+                if drone_arrived and self.remaining_turns > 0:
+                    self.remaining_turns -= 1
                     self.animation_player.anim_playing = True #play again 
             pygame_widgets.update(events)
             window.flip()

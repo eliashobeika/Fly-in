@@ -4,10 +4,17 @@ from edge import Edge
 from vertex import Vertex
 
 class Command(ABC):
+    '''
+    execute and undo (command design pattern) alongside a simple helper
+    '''
     def __init__(self, graph: Graph):
         self.graph = graph
 
     def _change_edge_capacity(self, source: str, dest: str, flow: int):
+        '''
+        Should be called on original graph and not time expanded one, since the
+        edges in that one are bidirectional, we have to modify both
+        '''
         edge: Edge = next((e for e in self.graph.vertices[source].edges if e.dst.name == dest))
         edge.cur_link_capacity += flow
         edge = next((e for e in self.graph.vertices[dest].edges if e.dst.name == source))
@@ -22,6 +29,9 @@ class Command(ABC):
         ...
 
 class MoveCommand(Command):
+    '''
+    Called every new turn within same round, modifies edges cur_link_capacity
+    '''
     def __init__(self, graph: Graph, move: tuple[int, str, str, str]):
         super().__init__(graph)
         self.move = move
@@ -57,6 +67,10 @@ class MoveCommand(Command):
                 self._change_edge_capacity(src, dst, 1)
 
 class EndRoundCommand(Command):
+    '''
+    Called every time we run out of turns within a single round,
+    modifies edges cur_link_capacity
+    '''
     def __init__(self, graph: Graph, round: list[tuple[str, str, int, str]]):
         super().__init__(graph)
         self.round = round
