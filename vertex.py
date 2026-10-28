@@ -31,7 +31,9 @@ class Vertex():
         self.edges: list[Edge] = []
         self.cur_drones: int = 0
 
-    def add_edge(self, vertex: "Vertex", max_link_capacity: int = 1):
+    def add_edge(
+        self, vertex: "Vertex", max_link_capacity: int = 1
+    ) -> None:
         '''
         Used by graph.add_edge
         '''

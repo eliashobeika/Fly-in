@@ -34,19 +34,19 @@ class AnimationPlayer():
         self.move_list = move_list
         self.move_duration = move_duration
         self.anim_playing: bool = False
-        self.last_size = None
-        self.scaled = None
+        self.last_size: int | None = None
+        self.scaled: pygame.Surface | None = None
         self.i = 0
         self.j = 0
-        self.timer = 0
+        self.timer: float = 0
         self.undo_stack: list[Command] = []
         self.redo_stack: list[Command] = []
 
     def move_drone(
         self,
-        dt: int,
+        dt: float,
         surface: pygame.Surface,
-        image: pygame.image,
+        image: pygame.Surface,
         zone_size: int,
         cam_x: int,
         cam_y: int,
@@ -64,7 +64,9 @@ class AnimationPlayer():
             self.anim_playing = False
             return False
         if self.j >= len(self.move_list[self.i]):
-            command = EndRoundCommand(self.graph, self.move_list[self.i])
+            command: Command = EndRoundCommand(
+                self.graph, self.move_list[self.i]
+            )
             self._run_command(command)
             return False
         self.timer += dt
@@ -132,21 +134,24 @@ class AnimationPlayer():
     def draw_drone(
         self,
         surface: pygame.Surface,
-        image: pygame.image,
+        image: pygame.Surface,
         zone_size: int,
         cam_x: int,
         cam_y: int,
         x_offset: int,
         y_offset: int,
-    ):
+    ) -> None:
         '''
         Called every frame anim_playing is true,
         draws the drone based on _get_drone_pos
         '''
-        if self.last_size != zone_size:
-            self.scaled = pygame.transform.scale(image, (zone_size, zone_size))
+        scaled = self.scaled
+        if self.last_size != zone_size or scaled is None:
+            scaled = pygame.transform.scale(image, (zone_size, zone_size))
+            self.last_size = zone_size
+            self.scaled = scaled
         pos: Vector2 = self._get_drone_pos()
         pos *= zone_size * 3
         pos += Vector2(x_offset, y_offset)
         pos -= Vector2(cam_x, cam_y)
-        surface.blit(self.scaled, pos)
+        surface.blit(scaled, pos)

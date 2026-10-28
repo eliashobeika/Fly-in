@@ -3,7 +3,7 @@ from parser import Parser
 from graph import Graph
 
 
-def main():
+def main() -> None:
     p = Parser()
     p.parse_config("config.txt")
     graph = p.build_graph()

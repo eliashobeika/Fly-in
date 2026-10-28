@@ -1,8 +1,8 @@
 import pygame
 from graph import Graph
 from functools import lru_cache
-from pygame_widgets.button import Button
-import pygame_widgets
+from pygame_widgets.button import Button  # type: ignore[import-untyped]
+import pygame_widgets  # type: ignore[import-untyped]
 from .animation import AnimationPlayer
 from pathlib import Path
 from .command import Command, EndRoundCommand, MoveCommand
@@ -70,7 +70,9 @@ class Renderer():
 
     @staticmethod
     @lru_cache(maxsize=4096)
-    def render_text(text: str, size: int, wrap: int = 0):
+    def render_text(
+        text: str, size: int, wrap: int = 0
+    ) -> tuple[pygame.Surface, pygame.Rect]:
         '''
         Uses get_font to render a text in a specific size.
 
@@ -96,7 +98,7 @@ class Renderer():
         cam_x: int,
         cam_y: int,
         v_type: str = "",
-    ):
+    ) -> None:
         '''
         Draws a zone representation
 
@@ -107,16 +109,17 @@ class Renderer():
         x and y are multiplied by 3 because each zone is surrounded left and
         right, up and down by distances of length zone_size to draw edges on
         '''
-        color = zone.color
-        if color not in Renderer.colors:
+        if zone.color is None:
             color = Renderer.colors["blue"]
+        else:
+            color = Renderer.colors.get(zone.color, Renderer.colors["blue"])
 
-        r = zone_size / 2
+        r: float = zone_size / 2
         # x and y coords of zone
         x: int = 3 * zone.x * zone_size + offset_x - cam_x
         y: int = 3 * zone.y * zone_size + offset_y - cam_y
-        center_x: int = x + r
-        center_y: int = y + r
+        center_x: float = x + r
+        center_y: float = y + r
         center = (center_x, center_y)
         pygame.draw.circle(surface, color, center, r, 3)
 
@@ -127,8 +130,8 @@ class Renderer():
                 continue
             x1: int = 3 * neighbor.x * zone_size + offset_x - cam_x
             y1: int = 3 * neighbor.y * zone_size + offset_y - cam_y
-            center_x1: int = x1 + r
-            center_y1: int = y1 + r
+            center_x1: float = x1 + r
+            center_y1: float = y1 + r
             dx = center_x1 - center_x
             dy = center_y1 - center_y
             d = hypot(dx, dy)
@@ -136,8 +139,14 @@ class Renderer():
                 continue
             # unit vectors
             ux, uy = dx / d, dy / d
-            start_pos: tuple[int, int] = (center_x + ux * r, center_y + uy * r)
-            end_pos: tuple[int, int] = (center_x1 - ux * r, center_y1 - uy * r)
+            start_pos: tuple[float, float] = (
+                center_x + ux * r,
+                center_y + uy * r,
+            )
+            end_pos: tuple[float, float] = (
+                center_x1 - ux * r,
+                center_y1 - uy * r,
+            )
             pygame.draw.line(surface, (100, 100, 100), start_pos, end_pos, 3)
             mid_x = (start_pos[0] + end_pos[0]) / 2
             mid_y = (start_pos[1] + end_pos[1]) / 2
@@ -257,7 +266,7 @@ class Renderer():
         btns: list[Button],
         size: int,
         width: int,
-    ):
+    ) -> None:
         '''
         We don't know the acceptable button size relative to zone_size before
         the grid is drawn. So we create the buttons with filler parameters
@@ -323,7 +332,7 @@ class Renderer():
         surface.blit(turn_txt, turn_rect)
         surface.blit(round_txt, round_rect)
 
-    def _sim_turn(self):
+    def _sim_turn(self) -> None:
         '''
         starts the animation in anim_player, once it is done
         it will change the graph itself accordingly
@@ -331,7 +340,7 @@ class Renderer():
         self.animation_player.redo_stack = []
         self.animation_player.anim_playing = True
 
-    def _sim_round(self):
+    def _sim_round(self) -> None:
         '''
         keeps turning the animation on until all the moves
         in this round are processed
@@ -345,7 +354,7 @@ class Renderer():
         except IndexError:
             return
 
-    def _undo_turn(self):
+    def _undo_turn(self) -> None:
         '''
         undoes a single turn without animation
         '''
@@ -361,7 +370,7 @@ class Renderer():
         elif isinstance(c, MoveCommand):
             ap.j -= 1
 
-    def _redo_turn(self):
+    def _redo_turn(self) -> None:
         '''
         redoes a single turn without animation
         '''
@@ -377,7 +386,7 @@ class Renderer():
         elif isinstance(c, MoveCommand):
             ap.j += 1
 
-    def _undo_round(self):
+    def _undo_round(self) -> None:
         '''
         undoes a round without animation
         '''
@@ -400,7 +409,7 @@ class Renderer():
                 c.undo()
                 ap.j -= 1
 
-    def _redo_round(self):
+    def _redo_round(self) -> None:
         '''
         redoes a round without animation
         '''
@@ -515,7 +524,7 @@ class Renderer():
         running = True
 
         while running:
-            dt: int = clock.tick(60) / 1000
+            dt: float = clock.tick(60) / 1000
             # Seconds since last frame, capped at 60 FPS.
             # Events
             events = pygame.event.get()

@@ -269,29 +269,33 @@ class Graph():
         in max_flow
         to find the correct T.
         '''
+        if self.start is None or self.end is None:
+            return []
+
         q: deque[Vertex] = deque([self.start])
-        # Maps each vertex to the edge it came from.
-        visited: dict[Vertex, Edge | None] = {self.start: None}
+        visited: dict[Vertex, Edge] = {}
+        seen = {self.start}
 
         while q:
-            curr = q.popleft()
-            if curr == self.end:
+            current = q.popleft()
+            if current == self.end:
                 break
-            for edge in curr.edges:
+            for edge in current.edges:
                 neighbor = edge.dst
-                if neighbor not in visited and edge.capacity:
+                if neighbor not in seen and edge.capacity:
                     visited[neighbor] = edge
+                    seen.add(neighbor)
                     q.append(neighbor)
 
-        if self.end not in visited:
+        if self.end not in seen:
             return []
 
         path: list[Edge] = []
-        curr: Vertex = self.end
-        while (curr != self.start):
-            connection = visited[curr]
+        current = self.end
+        while current != self.start:
+            connection = visited[current]
             path.append(connection)
-            curr = connection.src
+            current = connection.src
         path.reverse()
 
         return path
@@ -318,6 +322,8 @@ class Graph():
             bottleneck = min(edge.capacity for edge in path)
 
             for edge in path:
+                if edge.reverse is None:
+                    raise RuntimeError("Residual edge is missing")
                 edge.cur_link_capacity += bottleneck
                 edge.reverse.cur_link_capacity -= bottleneck
 
@@ -329,7 +335,7 @@ class Graph():
         self,
         graph: "Graph",
         t: int,
-    ) -> list[tuple[int, str, str, str]]:
+    ) -> list[list[tuple[int, str, str, str]]]:
         '''
             Takes graph built by self.build_time_expanded
 
@@ -354,6 +360,9 @@ class Graph():
         move_list: list[list[tuple[int, str, str, str]]] = [
             [] for _ in range(t)
         ]
+        if graph.start is None or graph.end is None:
+            raise ValueError(
+                "Time-expanded graph must have start and end vertices")
         for num in range(self.nb_of_drones):
             cur: Vertex = graph.start
             while cur != graph.end:
@@ -494,7 +503,7 @@ class Graph():
 
     def format_turns(
         self,
-        move_list: list[tuple[int, str, str, str]],
+        move_list: list[list[tuple[int, str, str, str]]],
     ) -> list[str]:
         '''
         Move: (drone_id, vertex_src_name, vertex_dst_name, move_type)
@@ -513,7 +522,7 @@ class Graph():
             lines.append(" ".join(moves))
         return lines
 
-    def solve(self) -> int:
+    def solve(self) -> int | None:
         """
         Returns optimal T for building the time expanded graph and running
         min_cost_max_flow

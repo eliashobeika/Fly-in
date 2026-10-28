@@ -7,10 +7,12 @@ class Command(ABC):
     '''
     execute and undo (command design pattern) alongside a simple helper
     '''
-    def __init__(self, graph: Graph):
+    def __init__(self, graph: Graph) -> None:
         self.graph = graph
 
-    def _change_edge_capacity(self, source: str, dest: str, flow: int):
+    def _change_edge_capacity(
+        self, source: str, dest: str, flow: int
+    ) -> None:
         '''
         helper for execute() and undo() in children classes
 
@@ -28,11 +30,11 @@ class Command(ABC):
         edge.cur_link_capacity += flow
 
     @abstractmethod
-    def execute(self):
+    def execute(self) -> None:
         ...
 
     @abstractmethod
-    def undo(self):
+    def undo(self) -> None:
         ...
 
 
@@ -44,7 +46,7 @@ class MoveCommand(Command):
         super().__init__(graph)
         self.move = move
 
-    def execute(self):
+    def execute(self) -> None:
         '''
         Executes the move but doesn't change animation player's
         pointers i and j, that has to be done manually
@@ -63,7 +65,7 @@ class MoveCommand(Command):
                 vertices[dst].cur_drones += 1
                 self._change_edge_capacity(src, dst, -1)
 
-    def undo(self):
+    def undo(self) -> None:
         '''
         Undoes the move but doesn't change animation player's
         pointers i and j, that has to be done manually
@@ -88,11 +90,13 @@ class EndRoundCommand(Command):
     Called every time we run out of turns within a single round,
     modifies edges cur_link_capacity
     '''
-    def __init__(self, graph: Graph, round: list[tuple[str, str, int, str]]):
+    def __init__(
+        self, graph: Graph, round: list[tuple[int, str, str, str]]
+    ) -> None:
         super().__init__(graph)
         self.round = round
 
-    def execute(self):
+    def execute(self) -> None:
         '''
         Cleans up the edge capacities but doesn't change animation player's
         pointers i and j, that has to be done manually
@@ -107,7 +111,7 @@ class EndRoundCommand(Command):
                 case "arrive":
                     pass
 
-    def undo(self):
+    def undo(self) -> None:
         '''
         Undoes the edge capacity cleanup but doesn't change
         animation player's pointers i and j, that has to be done manually

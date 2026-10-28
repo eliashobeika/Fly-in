@@ -1,5 +1,5 @@
 from vertex import Vertex, VertexError
-from vertex import VertexType
+from vertex_type import VertexType
 from graph import Graph, GraphError
 from edge import EdgeError
 
@@ -126,8 +126,8 @@ class Parser():
                         if len_hub_data > 2:
                             raise ParserError(
                                 line_counter,
-                                "Format should be <hub_type>: ",
-                                "<name> <x_coord> <y_coord> ",
+                                "Format should be <hub_type>: "
+                                "<name> <x_coord> <y_coord> "
                                 "(optional: [<metadata>])",
                             )
                         # mandatory data
