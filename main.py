@@ -19,7 +19,7 @@ def main() -> None:
         print("No path from start to end")
         return
     time_expanded_graph = graph.build_time_expanded(nb_iter)
-    time_expanded_graph.max_flow()
+    time_expanded_graph.min_cost_max_flow()
 
     move_list = graph.extract_paths(time_expanded_graph, nb_iter)
     move_list = [Graph.order_turn(rnd) for rnd in move_list]

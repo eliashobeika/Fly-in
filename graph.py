@@ -260,6 +260,7 @@ class Graph():
 
         graph.start = source
         graph.end = sink
+        graph.nb_of_drones = self.nb_of_drones
         return graph
 
     def bfs_find_path(self) -> list[Edge]:
@@ -304,11 +305,11 @@ class Graph():
         '''
         Takes graph built by self.build_time_expanded
 
-        Run repeatedly until result > self.nb_of_drones, used to find the
-        optimal T. While it can work to get self.nb_of_drones drones from
-        self.start to self.end in time T, it ignores priorities and doesn't
-        optimize for the throughput at everytime T
-        (secondary metric)
+        Run repeatedly in solve() until result > self.nb_of_drones,
+        used to find the optimal T. While it can work to get
+        self.nb_of_drones drones from self.start to self.end in time T,
+        it ignores priorities and doesn't optimize for the throughput
+        at every time T (secondary metric)
 
         It is faster than min_cost_max_flow which is why it's used in solve()
         '''
@@ -330,6 +331,59 @@ class Graph():
             total += bottleneck
 
         return total
+
+    def bf_find_path(self) -> list[Edge]:
+        '''
+        Bellman Ford implementation, used in min cost max flow
+        to find shortest path in time expanded graph in regards to cost.
+        Preferred over Djikstra because of negative residual edge costs.
+        '''
+        if self.start is None or self.end is None:
+            return []
+        dist = {v: float("inf") for v in self.vertices.values()}
+        prev: dict[Vertex, Edge] = {}
+        dist[self.start] = 0
+        for _ in range(len(self.vertices) - 1):
+            changed = False
+            for v in self.vertices.values():
+                if dist[v] == float("inf"):
+                    continue
+                for edge in v.edges:
+                    if (edge.capacity > 0
+                            and dist[v] + edge.cost < dist[edge.dst]):
+                        dist[edge.dst] = dist[v] + edge.cost
+                        prev[edge.dst] = edge
+                        changed = True
+            if not changed:
+                break
+        if self.end not in prev:
+            return []
+        path: list[Edge] = []
+        cur = self.end
+        while cur != self.start:
+            path.append(prev[cur])
+            cur = prev[cur].src
+        path.reverse()
+        return path
+
+    def min_cost_max_flow(self) -> None:
+        '''
+        Intended to be used once optimal T is found,
+        uses bf_find_path() to get max flow with min cost,
+        which makes it prioritize priority zones
+        '''
+        total = 0
+        while total < self.nb_of_drones:
+            path = self.bf_find_path()
+            if not path:
+                break
+            bottleneck = min(edge.capacity for edge in path)
+            for edge in path:
+                if edge.reverse is None:
+                    raise RuntimeError("Residual edge is missing")
+                edge.cur_link_capacity += bottleneck
+                edge.reverse.cur_link_capacity -= bottleneck
+            total += bottleneck
 
     def extract_paths(
         self,
