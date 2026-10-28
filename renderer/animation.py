@@ -3,16 +3,22 @@ from pygame import Vector2
 from graph import Graph
 from .command import Command, MoveCommand, EndRoundCommand
 
+
 class AnimationPlayer():
     '''
     Animation player tracks the position of drones relative to
     move_size, timer and move_duration and also tracks what move
     we got to in the overall move_list using i and j
     '''
-    def __init__(self, graph: Graph, move_list: list[list[tuple[int, str, str, str]]], move_duration: float = 0.5):
+    def __init__(
+        self,
+        graph: Graph,
+        move_list: list[list[tuple[int, str, str, str]]],
+        move_duration: float = 0.5,
+    ):
         '''
         This class keeps track of progress in move_list and also is part of the
-        undo/redo command design pattern implementation, owning the stacks 
+        undo/redo command design pattern implementation, owning the stacks
         and generating the commands in self.move_drone
 
         move_list is indexed like so: self.move_list[self.i][self.j]
@@ -21,7 +27,8 @@ class AnimationPlayer():
         only when necessary. scaled is the cached, scaled image. They work
         in tandem
 
-        timer is to track animation progress and move_duration is when each one ends
+        timer is to track animation progress and move_duration is when each
+        one ends
         '''
         self.graph = graph
         self.move_list = move_list
@@ -35,14 +42,25 @@ class AnimationPlayer():
         self.undo_stack: list[Command] = []
         self.redo_stack: list[Command] = []
 
-    def move_drone(self, dt: int, surface: pygame.Surface, image: pygame.image, zone_size: int, cam_x: int, cam_y: int, x_offset: int, y_offset: int) -> bool:
+    def move_drone(
+        self,
+        dt: int,
+        surface: pygame.Surface,
+        image: pygame.image,
+        zone_size: int,
+        cam_x: int,
+        cam_y: int,
+        x_offset: int,
+        y_offset: int,
+    ) -> bool:
         '''
-        Tracks animation timer and i and j state (if row is finished for example)
+        Tracks animation timer and i and j state (if row is finished for
+        example)
         to create the correct commands and run them using helper _run_command
         '''
-        if not self.anim_playing:#safety guard
+        if not self.anim_playing:  # safety guard
             return False
-        if self.i >= len(self.move_list): #guard so we can end on a new round
+        if self.i >= len(self.move_list):  # guard so we can end on a new round
             self.anim_playing = False
             return False
         if self.j >= len(self.move_list[self.i]):
@@ -53,10 +71,12 @@ class AnimationPlayer():
         if self.timer >= self.move_duration:
             command = MoveCommand(self.graph, self.move_list[self.i][self.j])
             self._run_command(command)
-            return True #only returns true if a drone arrived
+            return True  # only returns true if a drone arrived
         else:
             try:
-                self.draw_drone(surface, image, zone_size, cam_x, cam_y, x_offset, y_offset)
+                self.draw_drone(
+                    surface, image, zone_size, cam_x, cam_y, x_offset, y_offset
+                )
             except IndexError:
                 self.anim_playing = False
             return False
@@ -82,7 +102,7 @@ class AnimationPlayer():
         if self.j < len(self.move_list[self.i]):
             self.j += 1
             return
-        if self.i < len(self.move_list): #out of bounds on purpose to end on a new round
+        if self.i < len(self.move_list):  # out of bounds on purpose
             self.i += 1
             self.j = 0
         else:
@@ -109,7 +129,16 @@ class AnimationPlayer():
                 pos = middle.lerp(e_coord, t)
         return pos
 
-    def draw_drone(self, surface: pygame.Surface, image: pygame.image, zone_size: int, cam_x: int, cam_y: int, x_offset: int, y_offset: int):
+    def draw_drone(
+        self,
+        surface: pygame.Surface,
+        image: pygame.image,
+        zone_size: int,
+        cam_x: int,
+        cam_y: int,
+        x_offset: int,
+        y_offset: int,
+    ):
         '''
         Called every frame anim_playing is true,
         draws the drone based on _get_drone_pos

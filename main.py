@@ -2,19 +2,20 @@ from renderer import Renderer
 from parser import Parser
 from graph import Graph
 
+
 def main():
     p = Parser()
     p.parse_config("config.txt")
     graph = p.build_graph()
 
-    #print("og graph: ")
-    #graph.output()
-    #residual = graph.build_time_expanded(5)
-    #print("time expanded residual graph: ")
-    #residual.output()
+    # print("og graph: ")
+    # graph.output()
+    # residual = graph.build_time_expanded(5)
+    # print("time expanded residual graph: ")
+    # residual.output()
 
     nb_iter = graph.solve()
-    if nb_iter == None:
+    if nb_iter is None:
         print("No path from start to end")
         return
     time_expanded_graph = graph.build_time_expanded(nb_iter)

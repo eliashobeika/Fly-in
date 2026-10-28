@@ -3,6 +3,7 @@ from vertex_type import VertexType
 from edge import Edge
 from collections import deque
 
+
 class GraphError(Exception):
     '''
     Raised when subject rules are broken while building the graph
@@ -10,6 +11,7 @@ class GraphError(Exception):
     '''
     def __init__(self, message: str = "Unknown graph error") -> None:
         super().__init__(message)
+
 
 class Graph():
     '''
@@ -27,47 +29,58 @@ class Graph():
     solve, max_flow, min_cost_max_flow and extract_paths operate
     on time expanded residual graphs
     '''
-    def __init__(self):
+    def __init__(self) -> None:
         self.vertices: dict[str, Vertex] = {}
         self.start: Vertex | None = None
         self.end: Vertex | None = None
         self.nb_of_drones: int
 
-    def add_vertex(self, vertex: Vertex, special: str | None = None):
+    def add_vertex(self, vertex: Vertex, special: str | None = None) -> None:
         '''
         May raise GraphError
 
         special can be either "start", "end" or None, once a graph has
         those locked in, they must be changed manually if needed, this function
-        throws an error 
+        throws an error
         '''
         if vertex.name in self.vertices:
-            raise GraphError("You tried to add a vertex with a name that is already in the graph")
+            raise GraphError(
+                "You tried to add a vertex with a name that is already "
+                "in the graph"
+            )
         if special == "start":
-            if self.start != None:
+            if self.start is not None:
                 raise GraphError("A graph cannot have more than one start hub")
             if vertex.v_type == VertexType.BLOCKED:
                 raise GraphError("Start vertex cannot be blocked")
             self.start = vertex
         if special == "end":
-            if self.end != None:
+            if self.end is not None:
                 raise GraphError("A graph cannot have more than one end hub")
             if vertex.v_type == VertexType.BLOCKED:
                 raise GraphError("End vertex cannot be blocked")
             self.end = vertex
         self.vertices[vertex.name] = vertex
 
-    def _add_vertex_residual(self, og_graph: "Graph", vertex: Vertex, i: int | None = None):
+    def _add_vertex_residual(
+        self,
+        og_graph: "Graph",
+        vertex: Vertex,
+        i: int | None = None,
+    ) -> tuple[Vertex, Vertex]:
         '''
-        This function turns a vertex A, into a ins and outs gate, with the connection
-        in between having the same capacity as A's "max drones" attribute. It doesn't 
+        This function turns a vertex A, into a ins and outs gate, with the
+        connection in between having the same capacity as A's "max drones"
+        attribute. It doesn't
         deal with edges coming in "in_" or out of "out_"
+
+        it returns the 2 gates in a tuple
         '''
         salt = ""
-        if i != None:
+        if i is not None:
             salt = "_" + str(i)
         in_ = Vertex(vertex.name + salt + "_in", 0, 0, VertexType.NORMAL)
-        out = Vertex(vertex.name + salt +"_out", 0, 0, VertexType.NORMAL)
+        out = Vertex(vertex.name + salt + "_out", 0, 0, VertexType.NORMAL)
         self.vertices[in_.name] = in_
         self.vertices[out.name] = out
         if vertex == og_graph.start or vertex == og_graph.end:
@@ -76,7 +89,12 @@ class Graph():
             self._add_edge_residual(in_.name, out.name, vertex.max_drones)
         return (in_, out)
 
-    def add_edge(self, name1: str, name2: str, max_link_capacity: int = 1):
+    def add_edge(
+        self,
+        name1: str,
+        name2: str,
+        max_link_capacity: int = 1,
+    ) -> None:
         '''
         May raise GraphError
 
@@ -84,11 +102,19 @@ class Graph():
         capacity can be mutated if not handled carefully.
         '''
         if name1 not in self.vertices or name2 not in self.vertices:
-            raise GraphError("You tried to connect a vertex that isn't in the graph")
+            raise GraphError(
+                "You tried to connect a vertex that isn't in the graph"
+            )
         self.vertices[name1].add_edge(self.vertices[name2], max_link_capacity)
         self.vertices[name2].add_edge(self.vertices[name1], max_link_capacity)
-    
-    def _add_edge_residual(self, name1: str, name2: str, max_link_capacity: int = 1, cost: int = 0):
+
+    def _add_edge_residual(
+        self,
+        name1: str,
+        name2: str,
+        max_link_capacity: int = 1,
+        cost: int = 0,
+    ) -> None:
         '''
         May raise GraphError
 
@@ -97,8 +123,10 @@ class Graph():
         but with a reverse (residual) edge to work with max flow
         '''
         if name1 not in self.vertices or name2 not in self.vertices:
-            raise GraphError("You tried to connect a vertex that isn't in the graph")
-        
+            raise GraphError(
+                "You tried to connect a vertex that isn't in the graph"
+            )
+
         src = self.vertices[name1]
         dst = self.vertices[name2]
 
@@ -110,7 +138,7 @@ class Graph():
         src.edges.append(forward)
         dst.edges.append(backward)
 
-    def output(self):
+    def output(self) -> None:
         '''
         Displays the graph in adjacency list format
         '''
@@ -134,41 +162,56 @@ class Graph():
         zones for all x.
 
         Priority zones are handled by costs, restricted zones are handled
-        by careful linking, zone_0_out is linked to zone_2_in (rather than zone_1_in like normal),
+        by careful linking, zone_0_out is linked to zone_2_in (rather than
+        zone_1_in like normal),
         zone_1_out to zone_3_in...
 
-        When solving the graph, restricted zones take 2 turns, a drone moves to the connection
-        before it in 1 turn, and arrives on the zone on the next turn. This implementation frees up
-        the connection on the same turn where the drone moves from the connection to the restricted zones.
-        if want the connection to not be freed up until a turn after, uncomment this line:
-        
+        When solving the graph, restricted zones take 2 turns, a drone moves
+        to the connection before it in 1 turn, and arrives on the zone on the
+        next turn. This implementation frees up the connection on the same
+        turn where the drone moves from the connection to the restricted zones.
+        if want the connection to not be freed up until a turn after, uncomment
+        this line:
+
         #if e.dst.v_type != VertexType.RESTRICTED or i % 2 == 0:
 
         (can also experiment with i % 2 == 1)
 
         and indent the next
-            graph._add_edge_residual(out.name,in_.name, e.max_link_capacity, cost)
+            graph._add_edge_residual(
+                out.name, in_.name, e.max_link_capacity, cost
+            )
 
-        This makes max flow not optimal anymore since it's a sliding window problem, but the solution
-        is only a couple of turns worse well within the benchmark limits.
+        This makes max flow not optimal anymore since it's a sliding window
+        problem, but the solution is only a couple of turns worse well within
+        the benchmark limits.
         '''
         graph = Graph()
+        if not self.start or not self.end:
+            # mostly for mypy
+            return graph
         for vertex in self.vertices.values():
             if vertex.v_type == VertexType.BLOCKED:
                 continue
             for i in range(0, T + 1):
                 graph._add_vertex_residual(self, vertex, i)
-        #general
+        # general
         for vertex in self.vertices.values():
             if vertex.v_type == VertexType.BLOCKED:
                 continue
             for i in range(0, T):
-                out = graph.vertices[vertex.name + "_" + str(i) + "_out"] #hub_0_out
-                self_in = graph.vertices[vertex.name + "_" + str(i + 1) + "_in"] #hub_1_in
+                out = graph.vertices[
+                    vertex.name + "_" + str(i) + "_out"
+                ]  # hub_0_out
+                self_in = graph.vertices[
+                    vertex.name + "_" + str(i + 1) + "_in"
+                ]  # hub_1_in
                 cost = 1000
                 if vertex.v_type == VertexType.PRIORITY:
                     cost = 999
-                graph._add_edge_residual(out.name, self_in.name, self.nb_of_drones, cost)
+                graph._add_edge_residual(
+                    out.name, self_in.name, self.nb_of_drones, cost
+                )
                 for e in vertex.edges:
                     if e.dst.v_type == VertexType.BLOCKED:
                         continue
@@ -179,12 +222,16 @@ class Graph():
                         cost = 2000
                     elif e.dst.v_type == VertexType.PRIORITY:
                         cost = 999
-                    if i + x > T: #cuz i + 2 can exceed T
+                    if i + x > T:  # cuz i + 2 can exceed T
                         continue
-                    in_ = graph.vertices[e.dst.name + "_" + str(i + x) + "_in"] #rand_1_in
-                    #if e.dst.v_type != VertexType.RESTRICTED or i % 2 == 0:
-                    graph._add_edge_residual(out.name,in_.name, e.max_link_capacity, cost)
-        #source
+                    in_ = graph.vertices[
+                        e.dst.name + "_" + str(i + x) + "_in"
+                    ]  # rand_1_in
+                    # if e.dst.v_type != VertexType.RESTRICTED or i % 2 == 0:
+                    graph._add_edge_residual(
+                        out.name, in_.name, e.max_link_capacity, cost
+                    )
+        # source
         name: str = "a"
         while True:
             try:
@@ -196,7 +243,7 @@ class Graph():
         source.cur_drones = self.nb_of_drones
         start = graph.vertices[self.start.name + "_0_in"]
         graph._add_edge_residual(source.name, start.name, self.nb_of_drones)
-        #sink
+        # sink
         ends: list[Vertex] = []
         name = "b"
         while True:
@@ -210,7 +257,7 @@ class Graph():
             ends.append(graph.vertices[self.end.name + "_" + str(i) + "_out"])
         for end in ends:
             graph._add_edge_residual(end.name, sink.name, self.nb_of_drones)
-        
+
         graph.start = source
         graph.end = sink
         return graph
@@ -218,12 +265,14 @@ class Graph():
     def bfs_find_path(self) -> list[Edge]:
         '''
         This method ignores cost and capacity, it just finds the shortest path
-        defined by number of connections/edges. Faster than bf_find_path, used in max_flow
+        defined by number of connections/edges. Faster than bf_find_path, used
+        in max_flow
         to find the correct T.
         '''
         q: deque[Vertex] = deque([self.start])
-        visited: dict[Vertex, Edge | None] = {self.start: None} #vertex is key and the edge it came from is value
-        
+        # Maps each vertex to the edge it came from.
+        visited: dict[Vertex, Edge | None] = {self.start: None}
+
         while q:
             curr = q.popleft()
             if curr == self.end:
@@ -233,13 +282,13 @@ class Graph():
                 if neighbor not in visited and edge.capacity:
                     visited[neighbor] = edge
                     q.append(neighbor)
-        
+
         if self.end not in visited:
             return []
-        
+
         path: list[Edge] = []
         curr: Vertex = self.end
-        while(curr != self.start):
+        while (curr != self.start):
             connection = visited[curr]
             path.append(connection)
             curr = connection.src
@@ -251,11 +300,12 @@ class Graph():
         '''
         Takes graph built by self.build_time_expanded
 
-        Run repeatedly until result > self.nb_of_drones, used to find the optimal T
-        While it can work to get self.nb_of_drones drones from self.start to self.end
-        in time T, it ignores priorities and doesn't optimize for the throughput at everytime T
+        Run repeatedly until result > self.nb_of_drones, used to find the
+        optimal T. While it can work to get self.nb_of_drones drones from
+        self.start to self.end in time T, it ignores priorities and doesn't
+        optimize for the throughput at everytime T
         (secondary metric)
-        
+
         It is faster than min_cost_max_flow which is why it's used in solve()
         '''
         total = 0
@@ -275,26 +325,35 @@ class Graph():
 
         return total
 
-    def extract_paths(self, graph: "Graph", t: int) -> list[tuple[int, str, str, str]]:
+    def extract_paths(
+        self,
+        graph: "Graph",
+        t: int,
+    ) -> list[tuple[int, str, str, str]]:
         '''
             Takes graph built by self.build_time_expanded
 
-            Returns list of moves as so: (drone_id, vertex_src_name, vertex_dst_name, move_type)
-            move_type can be depart, arrive or move. Move is for transit to normal vertex,
-            the other 2 have to do with restricted graphs
+            Returns list of moves as so:
+            (drone_id, vertex_src_name, vertex_dst_name, move_type)
+            move_type can be depart, arrive or move. Move is for transit to
+            normal vertex, the other 2 have to do with restricted graphs
 
-            Meant to be run after max_flow or min_cost_max_flow. The graph is explored path by path,
-            decrementing edge capacity (set by flow algo) by 1 on every traversal, placing moves
-            in their correct move_list[time_stamp] and with a consistent label, until nb_of_drones have
-            arrived to sink (self.end)
+            Meant to be run after max_flow or min_cost_max_flow. The graph is
+            explored path by path, decrementing edge capacity (set by flow
+            algo) by 1 on every traversal, placing moves in their correct
+            move_list[time_stamp] and with a consistent label, until
+            nb_of_drones have arrived to sink (self.end)
 
-            Output is consistent round by round (at each timestamp), but moves may not be consistent turn by turn
+            Output is consistent round by round (at each timestamp), but moves
+            may not be consistent turn by turn
             (for the renderer), running order_turn is necessary for thatt,
         '''
         def _format(name: str) -> str:
             return "_".join(name.split("_")[:-2])
-        
-        move_list: list[list[tuple[int, str, str, str]]] = [[] for _ in range(t)]
+
+        move_list: list[list[tuple[int, str, str, str]]] = [
+            [] for _ in range(t)
+        ]
         for num in range(self.nb_of_drones):
             cur: Vertex = graph.start
             while cur != graph.end:
@@ -306,54 +365,80 @@ class Graph():
                         continue
                     edge = e
                     break
-                if edge == None:
-                    raise RuntimeError("Flow is wrong") #should never run
+                if edge is None:
+                    raise RuntimeError("Flow is wrong")  # should never run
                 edge.cur_link_capacity -= 1
-                if cur == graph.start or edge.dst == graph.end: #source and sink are not included in path 
+                # Source and sink are not included in the path.
+                if cur == graph.start or edge.dst == graph.end:
                     cur = edge.dst
                     continue
-                if _format(cur.name) == _format(edge.dst.name): #wait edges
+                if _format(cur.name) == _format(edge.dst.name):  # wait edges
                     cur = edge.dst
                     continue
                 i = int(cur.name.split("_")[-2])
                 if i + 2 == int(edge.dst.name.split("_")[-2]):
-                    move_list[i].append((num + 1, _format(cur.name), _format(edge.dst.name), "depart"))
-                    move_list[i + 1].append((num + 1, _format(cur.name), _format(edge.dst.name), "arrive"))
+                    move_list[i].append(
+                        (
+                            num + 1,
+                            _format(cur.name),
+                            _format(edge.dst.name),
+                            "depart",
+                        )
+                    )
+                    move_list[i + 1].append(
+                        (
+                            num + 1,
+                            _format(cur.name),
+                            _format(edge.dst.name),
+                            "arrive",
+                        )
+                    )
                 else:
-                    move_list[i].append((num + 1, _format(cur.name), _format(edge.dst.name), "move"))
+                    move_list[i].append(
+                        (
+                            num + 1,
+                            _format(cur.name),
+                            _format(edge.dst.name),
+                            "move",
+                        )
+                    )
                 cur = edge.dst
         return move_list
 
     @staticmethod
-    def order_turn(moves: list[tuple[int, str, str, str]]) -> list[tuple[int, str, str, str]]:
+    def order_turn(
+        moves: list[tuple[int, str, str, str]],
+    ) -> list[tuple[int, str, str, str]]:
         '''
         Move: (drone_id, vertex_src_name, vertex_dst_name, move_type)
 
         Topological sort of move_list outputted by extract_paths
 
-        it makes sure that for every vertex and transit edge (edge before restricted nodes),
+        it makes sure that for every vertex and transit edge (edge before
+        restricted nodes),
         drones leave before others arrive to make space..
 
-        ready should never be None since the time_expanded graph is a DAG, but in case that
-        happens, it exits safely rather than looping forever.
+        ready should never be None since the time_expanded graph is a DAG, but
+        in case that happens, it exits safely rather than looping forever.
         '''
         dependencies: dict[int, set[int]] = {}
 
         for i in range(len(moves)):
-            dependencies[i] = set() #dependencies[3] = 4, means move 4 must execute before move 3
+            # dependencies[3] = 4 means move 4 must execute before move 3.
+            dependencies[i] = set()
 
         for i, (_, a_src, a_dst, a_kind) in enumerate(moves):
             for j, (_, b_src, b_dst, b_kind) in enumerate(moves):
                 if i == j:
                     continue
 
-                zone_blocks = ( #B wants to move into the zone A is on
+                zone_blocks = (  # B wants to move into the zone A is on
                     a_src == b_dst
                     and a_kind != "arrive"
                     and b_kind != "depart"
                 )
 
-                link_blocks = ( #B wants to move into the link A is on
+                link_blocks = (  # B wants to move into the link A is on
                     {a_src, a_dst} == {b_src, b_dst}
                     and a_kind == "arrive"
                     and b_kind == "depart"
@@ -381,7 +466,10 @@ class Graph():
 
         return ordered
 
-    def relabel_turns(self, move_list: list[list[tuple[int, str, str, str]]]) -> list[list[tuple[int, str, str, str]]]:
+    def relabel_turns(
+        self,
+        move_list: list[list[tuple[int, str, str, str]]],
+    ) -> list[list[tuple[int, str, str, str]]]:
         '''
         Move: (drone_id, vertex_src_name, vertex_dst_name, move_type)
 
@@ -404,14 +492,18 @@ class Graph():
             new_move_list.append(new_round)
         return new_move_list
 
-    def format_turns(self, move_list: list[tuple[int, str, str, str]]) -> list[str]:
+    def format_turns(
+        self,
+        move_list: list[tuple[int, str, str, str]],
+    ) -> list[str]:
         '''
         Move: (drone_id, vertex_src_name, vertex_dst_name, move_type)
 
-        returns a list of moves in the required format: D(id)-(src_name)-(dst_name)
+        returns a list of moves in the required format:
+        D(id)-(src_name)-(dst_name)
         '''
         lines: list[str] = []
-        for turn in move_list: #should be sorted by now
+        for turn in move_list:  # should be sorted by now
             moves = []
             for drone, src, dst, kind in turn:
                 if kind == "depart":
@@ -423,15 +515,18 @@ class Graph():
 
     def solve(self) -> int:
         """
-        Returns optimal T for building the time expanded graph and running min_cost_max_flow
+        Returns optimal T for building the time expanded graph and running
+        min_cost_max_flow
 
         First checks that the graph is solvable
 
         Then tries to find optimal T for time expanded graph.
-        It runs an exponential search to find upper bound max_t, by building the graph
+        It runs an exponential search to find upper bound max_t, by building
+        the graph
         in increasing T's and running max flow to see if the result > nb_drones
 
-        After finding the upper bound, a binary search is performed to find optimal T.
+        After finding the upper bound, a binary search is performed to find
+        optimal T.
         (Which is the smallest T that satisfies the condition)
         """
         if self.bfs_find_path() == []:
@@ -450,4 +545,3 @@ class Graph():
             else:
                 lo = mid + 1
         return lo
-        

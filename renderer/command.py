@@ -1,7 +1,7 @@
 from graph import Graph
 from abc import ABC, abstractmethod
 from edge import Edge
-from vertex import Vertex
+
 
 class Command(ABC):
     '''
@@ -12,21 +12,29 @@ class Command(ABC):
 
     def _change_edge_capacity(self, source: str, dest: str, flow: int):
         '''
-        Should be called on original graph and not time expanded one, since the
-        edges in that one are bidirectional, we have to modify both
+        helper for execute() and undo() in children classes
+
+        Should be called on edges belonging to original graph
+        and not time expanded one, since the edges in that one
+        are bidirectional, we have to modify both
         '''
-        edge: Edge = next((e for e in self.graph.vertices[source].edges if e.dst.name == dest))
+        edge: Edge = next(
+            e for e in self.graph.vertices[source].edges if e.dst.name == dest
+        )
         edge.cur_link_capacity += flow
-        edge = next((e for e in self.graph.vertices[dest].edges if e.dst.name == source))
+        edge = next(
+            e for e in self.graph.vertices[dest].edges if e.dst.name == source
+        )
         edge.cur_link_capacity += flow
 
     @abstractmethod
     def execute(self):
         ...
-    
+
     @abstractmethod
     def undo(self):
         ...
+
 
 class MoveCommand(Command):
     '''
@@ -37,6 +45,10 @@ class MoveCommand(Command):
         self.move = move
 
     def execute(self):
+        '''
+        Executes the move but doesn't change animation player's
+        pointers i and j, that has to be done manually
+        '''
         _, src, dst, m_type = self.move
         vertices = self.graph.vertices
         match m_type:
@@ -52,6 +64,10 @@ class MoveCommand(Command):
                 self._change_edge_capacity(src, dst, -1)
 
     def undo(self):
+        '''
+        Undoes the move but doesn't change animation player's
+        pointers i and j, that has to be done manually
+        '''
         _, src, dst, m_type = self.move
         vertices = self.graph.vertices
         match m_type:
@@ -65,6 +81,7 @@ class MoveCommand(Command):
             case "arrive":
                 vertices[dst].cur_drones -= 1
                 self._change_edge_capacity(src, dst, 1)
+
 
 class EndRoundCommand(Command):
     '''
@@ -76,6 +93,10 @@ class EndRoundCommand(Command):
         self.round = round
 
     def execute(self):
+        '''
+        Cleans up the edge capacities but doesn't change animation player's
+        pointers i and j, that has to be done manually
+        '''
         for move in self.round:
             _, src, dst, m_type = move
             match m_type:
@@ -85,8 +106,12 @@ class EndRoundCommand(Command):
                     pass
                 case "arrive":
                     pass
-        
+
     def undo(self):
+        '''
+        Undoes the edge capacity cleanup but doesn't change
+        animation player's pointers i and j, that has to be done manually
+        '''
         for move in self.round:
             _, src, dst, m_type = move
             match m_type:
@@ -96,4 +121,3 @@ class EndRoundCommand(Command):
                     pass
                 case "arrive":
                     pass
-
