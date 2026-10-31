@@ -13,7 +13,7 @@ debug:
 	python3 -m pdb main.py "$(path)"
 
 clean:
-	rm -rf ._pycache_
+	rm -rf __pycache__
 	rm -rf .mypy_cache
 
 lint:
