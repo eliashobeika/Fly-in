@@ -1,5 +1,6 @@
 import pygame
-from pygame import Vector2
+from pygame.math import Vector2
+from pygame.surface import Surface
 from graph import Graph
 from command import Command, MoveCommand, EndRoundCommand
 
@@ -35,7 +36,7 @@ class AnimationPlayer():
         self.move_duration = move_duration
         self.anim_playing: bool = False
         self.last_size: int | None = None
-        self.scaled: pygame.Surface | None = None
+        self.scaled: Surface | None = None
         self.i = 0
         self.j = 0
         self.timer: float = 0
@@ -45,8 +46,8 @@ class AnimationPlayer():
     def move_drone(
         self,
         dt: float,
-        surface: pygame.Surface,
-        image: pygame.Surface,
+        surface: Surface,
+        image: Surface,
         zone_size: int,
         cam_x: int,
         cam_y: int,
@@ -133,8 +134,8 @@ class AnimationPlayer():
 
     def draw_drone(
         self,
-        surface: pygame.Surface,
-        image: pygame.Surface,
+        surface: Surface,
+        image: Surface,
         zone_size: int,
         cam_x: int,
         cam_y: int,
@@ -150,8 +151,10 @@ class AnimationPlayer():
             scaled = pygame.transform.scale(image, (zone_size, zone_size))
             self.last_size = zone_size
             self.scaled = scaled
-        pos: Vector2 = self._get_drone_pos()
-        pos *= zone_size * 3
-        pos += Vector2(x_offset, y_offset)
-        pos -= Vector2(cam_x, cam_y)
+        base = self._get_drone_pos()
+        scale = zone_size * 3
+        pos = Vector2(
+            base.x * scale + x_offset - cam_x,
+            base.y * scale + y_offset - cam_y,
+        )
         surface.blit(scaled, pos)

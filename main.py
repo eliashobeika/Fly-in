@@ -3,6 +3,7 @@ from parse import Parser
 from graph import Graph
 import sys
 
+
 def main() -> None:
     try:
         filename = sys.argv[1]

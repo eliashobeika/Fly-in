@@ -289,9 +289,10 @@ class Graph():
                 break
             for edge in current.edges:
                 neighbor = edge.dst
-                #the blocked check is not necessary for time expanded cause we're not adding them
-                #but necessary for parser check
-                if neighbor not in seen and edge.capacity and neighbor.v_type != VertexType.BLOCKED:
+                # the blocked check is not necessary for time expanded
+                # cause we're not adding them but necessary for parser check
+                if (neighbor not in seen and edge.capacity
+                        and neighbor.v_type != VertexType.BLOCKED):
                     visited[neighbor] = edge
                     seen.add(neighbor)
                     q.append(neighbor)

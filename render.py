@@ -1,8 +1,8 @@
 import pygame
 from graph import Graph
 from functools import lru_cache
-from pygame_widgets.button import Button  # type: ignore[import-untyped]
-import pygame_widgets  # type: ignore[import-untyped]
+from pygame_widgets.button import Button
+import pygame_widgets
 from animation import AnimationPlayer
 from pathlib import Path
 from command import Command, EndRoundCommand, MoveCommand
@@ -72,7 +72,7 @@ class Renderer():
     @lru_cache(maxsize=4096)
     def render_text(
         text: str, size: int, wrap: int = 0
-    ) -> tuple[pygame.Surface, pygame.Rect]:
+    ) -> tuple[pygame.surface.Surface, pygame.rect.Rect]:
         '''
         Uses get_font to render a text in a specific size.
 
@@ -86,7 +86,7 @@ class Renderer():
         surf = Renderer._get_font(size).render(
             text, True, (255, 255, 255), wraplength=wrap
         )
-        return surf, surf.get_bounding_rect()
+        return (surf, surf.get_bounding_rect())
 
     @staticmethod
     def draw_zone(

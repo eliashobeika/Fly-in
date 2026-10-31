@@ -13,7 +13,7 @@ debug:
 	python3 -m pdb main.py "$(path)"
 
 clean:
-	find . -type d -name "__pycache__" -prune -exec rm -rf {} +
+	rm -rf ._pycache_
 	rm -rf .mypy_cache
 
 lint:
@@ -22,4 +22,4 @@ lint:
 
 lint-strict:
 	flake8 .
-	mypy . --strict
+	mypy . --strict --ignore-missing-imports

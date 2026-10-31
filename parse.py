@@ -166,8 +166,8 @@ class Parser():
                                     except ValueError:
                                         raise ParserError(
                                             line_counter,
-                                            "Metadata blocks format should be: "
-                                            "<key>=<value>",
+                                            "Metadata blocks format should be:"
+                                            " <key>=<value>",
                                         )
                                     match key:
                                         case "color":
@@ -182,27 +182,28 @@ class Parser():
                                                     "should be an int",
                                                 )
                                         case "zone":
+                                            v_type = VertexType
                                             match value:
                                                 case "normal":
-                                                    z.v_type = VertexType.NORMAL
+                                                    z.v_type = v_type.NORMAL
                                                 case "blocked":
-                                                    z.v_type = VertexType.BLOCKED
+                                                    z.v_type = v_type.BLOCKED
                                                 case "restricted":
                                                     z.v_type = (
-                                                        VertexType.RESTRICTED
+                                                        v_type.RESTRICTED
                                                     )
                                                 case "priority":
-                                                    z.v_type = VertexType.PRIORITY
+                                                    z.v_type = v_type.PRIORITY
                                                 case _:
                                                     raise ParserError(
                                                         line_counter,
-                                                        "Invalid metadata zone "
-                                                        f"type: {value}",
+                                                        "Invalid metadata zone"
+                                                        f" type: {value}",
                                                     )
                                         case _:
                                             raise ParserError(
                                                 line_counter,
-                                                f"Invalid metadata type: {key}",
+                                                f"Invalid metadata type: {key}"
                                             )
                             z.line = line_counter
                             self.data.append(z)
@@ -212,8 +213,8 @@ class Parser():
                             if len(c_data) > 2:
                                 raise ParserError(
                                     line_counter,
-                                    "Format should be: connection: <src>-<dst> "
-                                    "(optional: [max_link_capacity=<value>])",
+                                    "Format should be: connection: <src>-<dst>"
+                                    " (optional: [max_link_capacity=<value>])",
                                 )
                             # mandatory data
                             mandatory = c_data[0].split("-")
@@ -240,13 +241,14 @@ class Parser():
                                     except ValueError:
                                         raise ParserError(
                                             line_counter,
-                                            "Metadata blocks format should be: "
-                                            "<key>=<value>",
+                                            "Metadata blocks format should be:"
+                                            " <key>=<value>",
                                         )
                                     match key:
                                         case "max_link_capacity":
                                             try:
-                                                c.max_link_capacity = int(value)
+                                                val = int(value)
+                                                c.max_link_capacity = int(val)
                                             except ValueError:
                                                 raise ParserError(
                                                     line_counter,
@@ -256,12 +258,13 @@ class Parser():
                                         case _:
                                             raise ParserError(
                                                 line_counter,
-                                                f"Invalid metadata type: {key}",
+                                                f"Invalid metadata type: {key}"
                                             )
                             c.line = line_counter
                             self.data.append(c)
                         case _:
-                            raise ParserError(line_counter, "Invalid line type")
+                            lc = line_counter
+                            raise ParserError(lc, "Invalid line type")
         except OSError:
             raise ParserError(None, "File not Found")
         if first_line_done is False:
