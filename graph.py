@@ -105,6 +105,12 @@ class Graph():
             raise GraphError(
                 "You tried to connect a vertex that isn't in the graph"
             )
+        for e in self.vertices[name1].edges:
+            if e.dst == self.vertices[name2]:
+                raise GraphError("Connection already exists")
+        for e in self.vertices[name2].edges:
+            if e.dst == self.vertices[name1]:
+                raise GraphError("Connection already exists")
         self.vertices[name1].add_edge(self.vertices[name2], max_link_capacity)
         self.vertices[name2].add_edge(self.vertices[name1], max_link_capacity)
 
@@ -267,8 +273,8 @@ class Graph():
         '''
         This method ignores cost and capacity, it just finds the shortest path
         defined by number of connections/edges. Faster than bf_find_path, used
-        in max_flow
-        to find the correct T.
+        in max_flow to find the correct T, and in parser after building
+        the graph to check validity
         '''
         if self.start is None or self.end is None:
             return []
@@ -283,7 +289,9 @@ class Graph():
                 break
             for edge in current.edges:
                 neighbor = edge.dst
-                if neighbor not in seen and edge.capacity:
+                #the blocked check is not necessary for time expanded cause we're not adding them
+                #but necessary for parser check
+                if neighbor not in seen and edge.capacity and neighbor.v_type != VertexType.BLOCKED:
                     visited[neighbor] = edge
                     seen.add(neighbor)
                     q.append(neighbor)
