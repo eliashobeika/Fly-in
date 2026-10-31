@@ -213,22 +213,27 @@ class Renderer():
         if len(self.graph.vertices) == 0:
             raise RendererError("Empty graph cannot be displayed")
 
+        x_min = min(v.x for v in self.graph.vertices.values())
+        y_min = min(v.y for v in self.graph.vertices.values())
         x_max: int = max(v.x for v in self.graph.vertices.values())
         y_max: int = max(v.y for v in self.graph.vertices.values())
+
+        x_range = x_max - x_min
+        y_range = y_max - y_min
 
         x_offset = width // 20  # 5%
         y_offset_bottom = x_offset
         y_offset_top = height // 6
 
         try:
-            x_zone_size = (width - 2 * x_offset) // (x_max * 3)
+            x_zone_size = (width - 2 * x_offset) // (x_range * 3)
             # 3 because 2 for edge and 1 for zone
         except ZeroDivisionError:
             x_zone_size = 999999
         try:
             y_zone_size = (
                 height - y_offset_top - y_offset_bottom
-            ) // (y_max * 3)
+            ) // (y_range * 3)
         except ZeroDivisionError:
             y_zone_size = 999999
 
@@ -255,7 +260,7 @@ class Renderer():
                 y_offset_top,
                 cam_x,
                 cam_y,
-                type,
+                type
             )
 
         return (zone_size, x_offset, y_offset_top)
@@ -541,6 +546,10 @@ class Renderer():
                     if event.key == pygame.K_RETURN:
                         cam_x = 0
                         cam_y = 0
+                    if event.key == pygame.K_s:
+                        self.animation_player.move_duration += 0.25
+                        if self.animation_player.move_duration > 1.1:
+                            self.animation_player.move_duration = 0.25
 
             keys = pygame.key.get_pressed()
             if keys[pygame.K_LEFT]:
@@ -560,7 +569,7 @@ class Renderer():
             if first_run is True:
                 y_max: int = max(v.y for v in self.graph.vertices.values())
                 y_min: int = min(v.y for v in self.graph.vertices.values())
-                cam_y -= (abs(y_max - y_min)) * zone_size + y_offset
+                cam_y -= int((abs(y_max - y_min)/2) * zone_size + y_offset)
                 first_run = False
             self.draw_ui(screen, btns, zone_size, width)
             if self.animation_player.anim_playing is True:
