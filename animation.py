@@ -1,7 +1,7 @@
 import pygame
 from pygame import Vector2
 from graph import Graph
-from .command import Command, MoveCommand, EndRoundCommand
+from command import Command, MoveCommand, EndRoundCommand
 
 
 class AnimationPlayer():

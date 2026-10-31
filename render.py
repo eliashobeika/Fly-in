@@ -3,9 +3,9 @@ from graph import Graph
 from functools import lru_cache
 from pygame_widgets.button import Button  # type: ignore[import-untyped]
 import pygame_widgets  # type: ignore[import-untyped]
-from .animation import AnimationPlayer
+from animation import AnimationPlayer
 from pathlib import Path
-from .command import Command, EndRoundCommand, MoveCommand
+from command import Command, EndRoundCommand, MoveCommand
 from vertex import Vertex
 from math import hypot
 

@@ -1,5 +1,5 @@
-from renderer import Renderer
-from parser import Parser
+from render import Renderer
+from parse import Parser
 from graph import Graph
 import sys
 
