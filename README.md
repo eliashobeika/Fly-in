@@ -160,7 +160,7 @@ The graphical representation makes it easier to understand how drones navigate t
 
 ## Algorithm and implementation strategy
 
-In order to solve the scheduling problem of this exercise, we have to introduce time to the equation, so the first step is to turn the graph that we obtained aftr parsing user input into a time expanded one. e.g.
+In order to solve the scheduling problem of this exercise, we have to introduce time to the equation, so the first step is to turn the graph that we obtained after parsing user input into a time expanded one. e.g.
 
 ![Regular graph](1.png)
 
@@ -168,7 +168,7 @@ for T=1 becomes:
 
 ![Time expanded graph](2.png)
 
-To find the optimal T we must run max flow repeatedly at different T's to find the minimum possible T that gives us an output more than the starting number of drones. The first step to do that is to create a new start and end, this is necessary since a drone ends can arrive at end at any time. e.g.
+To find the optimal T we must run max flow repeatedly at different T's to find the minimum possible T that gives us an output more than the starting number of drones. The first step to do that is to create a new start and end, this is necessary since a drone can arrive at end at any time. e.g.
 
 ![Source and sink added](3.png)
 
@@ -180,19 +180,19 @@ becomes
 
 ![Vertex in time expanded graph](5.png)
 
-Finally, we have to take care of vertex type restrictions, first, we simply omit blocked vertices from the time expanded graph, as for priority, we give them a cost of 999 compared to a noraml vertex's 1000, this is to make sure the algorithm doesn't prefer a longer priority chain rather than a shorter non prioritized path, unless that chain is over 1000 vertices, which is unrealistic for the sizes of the graphs we're using.
+Finally, we have to take care of vertex type restrictions, first, we simply omit blocked vertices from the time expanded graph, as for priority, we give them a cost of 999 compared to a normal vertex's 1000, this is to make sure the algorithm doesn't prefer a longer priority chain rather than a shorter non prioritized path, unless that chain is over 1000 vertices, which is unrealistic for the sizes of the graphs we're using.
 
 Finally, restricted zones have 2000 cost and also are connected to the next vertex +2 time, instead of +1, as such:
 
 ![Restricted Zone](6.png)
 
-**Note:** This implementation assumes drones moving to a restricted zone arrive at the start of the turn and thus free the connection for the rest of the turn. If we wanted to keep the connection busy for the rest of the turn, we would need to only connect to restricted node when the timestamp is even (or alternatively if odd) (0 to 2, not 1 to 3, 2 to 4...). The solution wouldn't be optimal anymore, but it would still easily pass any benchmark in the subject.
+**Note:** This implementation assumes drones moving to a restricted zone arrive at the start of the next turn and thus free the connection for the rest of this turn. If we wanted to keep the connection busy for the rest of the turn, we would need to only connect to restricted node when the timestamp is even (or alternatively odd) (0 to 2, not 1 to 3, 2 to 4...). The solution wouldn't be optimal anymore, but it would still easily pass any benchmark in the subject.
 
-After that, the time expanded graph is complete, we run regular max flow repeatedly in an exponential search (keep multiplying by 2) until we get an output >= nb_of_drones, at which point we do a binary search to find the optimal T, and then finally, we run min cost max flow to fill the capacities correctly, considering requirements. 
+After that, the time expanded graph is complete, we run regular max flow with bfs repeatedly in an exponential search (keep multiplying by 2) until we get an output >= nb_of_drones, at which point we do a binary search to find the optimal T, and then finally, we run min cost max flow using bellman ford to fill the capacities correctly, considering requirements. 
 
-Path extraction is done drone by drone, path by path to easily label each drone. After that, the output is correct, but for the visual representation to make sense, a final topologial sort is done on the move list to make sure drones leave a zone before others enter it, for the turn by turn visualization to make sense.
+Path extraction is done drone by drone, path by path to easily label each drone. After that, the output is correct, but for the visual representation to make sense, a final topological sort is done on the move list to make sure drones leave a zone before others enter it, for the turn by turn visualization to make sense.
 
-**Note:** The time expanded graph needs residual edges for max flow and min cost max flow to work, which is already implemented.
+**Note:** The time expanded graph needs residual edges for max flow and min cost max flow to work, which are already implemented.
 
 ## Resources
 
